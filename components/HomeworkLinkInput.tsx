@@ -4,6 +4,7 @@ import React, { useState } from 'react';
 import { HugeIcon } from '@/lib/huge-icon-map';
 import { Input } from '@/components/ui/input';
 import { motion, AnimatePresence } from 'framer-motion';
+import { normalizeStudyMaterialUrl } from '@/lib/utils/study-materials';
 
 type HomeworkLink = {
   id: string;
@@ -23,11 +24,12 @@ export const HomeworkLinkInput: React.FC<HomeworkLinkInputProps> = ({ links = []
   const inputId = React.useId();
 
   const handleAddLink = () => {
-    if (!newLink.trim()) return;
+    const url = normalizeStudyMaterialUrl(newLink);
+    if (!url) return;
 
     const newLinkObj: HomeworkLink = {
       id: Date.now().toString(),
-      url: newLink.startsWith('http') ? newLink : `https://${newLink}`,
+      url,
       title: newTitle.trim() || undefined
     };
 

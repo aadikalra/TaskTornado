@@ -37,7 +37,7 @@ export async function authorizeAiAction(
   }
   const tier = 'free' as const;
 
-  const burst = await reserveAiBurst(access.user.id, access.accessToken);
+  const burst = await reserveAiBurst(access.user.id, access.accessToken, purpose);
   if (!burst.allowed) {
     return {
       ok: false as const,

@@ -5,18 +5,29 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { HugeIcon } from '@/lib/huge-icon-map';
 import { Markdown } from '../markdown';
+import {
+  Trace,
+  TraceCollapsible,
+  TraceCollapsibleContent,
+  TraceCollapsibleTrigger,
+  TraceDescription,
+  TraceIcon,
+  TraceLine,
+  TraceTitle,
+} from '@/components/ui/trace';
 import { Button } from '../ui/button';
 import { AIChecklist } from '@/components/ai-checklist';
 import BulkAddHomeworkDisplay from '@/components/BulkAddHomeworkDisplay';
 import { GenerationProgressBar } from './GenerationProgressBar';
-import { AuraVideoIcon } from './AuraVideoIcon';
+import { AuroraAvatar } from './AuroraAvatar';
+import type { AuroraExpression } from './aurora-appearance';
 import { Message, InteractiveButton } from './types';
 
 interface MessageItemProps {
   msg: Message;
   idx: number;
   isLastAssistantMessage: boolean;
-  selectedModel: string;
+  isAwaitingInput?: boolean;
   expandedThoughts: Record<string, boolean>;
   setExpandedThoughts: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   expandedToolDetails: Record<string, boolean>;
@@ -32,7 +43,7 @@ export const MessageItem = ({
   msg,
   idx,
   isLastAssistantMessage,
-  selectedModel,
+  isAwaitingInput = false,
   expandedThoughts,
   setExpandedThoughts,
   expandedToolDetails,
@@ -45,6 +56,15 @@ export const MessageItem = ({
 }: MessageItemProps) => {
   const [isCopied, setIsCopied] = React.useState(false);
   const [sentFromComposer] = React.useState(isSending);
+  const toolIsRunning = msg.toolCalls?.some(call => call.status === 'loading');
+  const toolFailed = msg.toolCalls?.some(call => call.status === 'error');
+  const responseStarted = Boolean(msg.content && msg.content !== 'Thinking...');
+  let expression: AuroraExpression = 'idle';
+  if (msg.isError) expression = 'blocked';
+  else if (isAwaitingInput) expression = 'waiting';
+  else if (toolIsRunning || (msg.isLoading && (responseStarted || msg.toolCall))) expression = 'working';
+  else if (msg.isLoading) expression = 'thinking';
+  else if (toolFailed) expression = 'blocked';
 
   const handleCopy = async () => {
     if (!msg.content) return;
@@ -73,14 +93,15 @@ export const MessageItem = ({
         <div className="flex flex-col gap-1 w-full">
           <div className="flex items-start gap-2">
             <div className="flex-shrink-0">
-              <AuraVideoIcon
-                isLoading={msg.isLoading}
-                selectedModel={selectedModel}
-                layoutId={isLastAssistantMessage ? "aurora-sphere" : undefined}
+              <AuroraAvatar
+                expression={expression}
+                motionEnabled={isLastAssistantMessage}
+                celebrateCompletion={isLastAssistantMessage}
+                layoutId={isLastAssistantMessage ? "aurora-avatar" : undefined}
               />
             </div>
-            {(msg.thought || msg.toolCall || (msg.groundingMetadata?.webSearchQueries && msg.groundingMetadata.webSearchQueries.length > 0)) && (
-              <div className="select-none">
+            {(msg.thought || msg.toolCall || !!msg.toolCalls?.length || (msg.groundingMetadata?.webSearchQueries && msg.groundingMetadata.webSearchQueries.length > 0)) && (
+              <div className="min-w-0 select-none">
                 <button
                   onClick={() => setExpandedThoughts(prev => ({ ...prev, [msg.id]: !prev[msg.id] }))}
                   className="flex items-center gap-1 text-[13px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-300 transition-colors cursor-pointer list-none font-medium h-8 outline-none"
@@ -134,9 +155,9 @@ export const MessageItem = ({
                           }, {} as Record<string, typeof toolCalls>);
 
                           return (
-                            <div className="flex flex-col gap-2 w-full">
+                            <Trace aria-label="Tool activity" className="motion-reduce:[&_[data-slot=trace-collapsible-content]]:transition-none motion-reduce:[&_[data-slot=trace-icon]]:transition-none">
                               {Object.entries(grouped).map(([toolName, calls]) => {
-                                const isExpanded = !!expandedToolDetails[`${msg.id}-${toolName}`];
+                                const toolKey = `${msg.id}-${toolName}`;
                                 
                                 let displayLabel = toolName;
                                 if (toolName === 'get_school_data') displayLabel = 'Check Schedule';
@@ -156,242 +177,146 @@ export const MessageItem = ({
                                 const count = calls.length;
                                 const hasLoading = calls.some(c => c.status === 'loading');
                                 const hasError = calls.some(c => c.status === 'error');
-                                const isAddCommand = toolName === 'add_homework' || toolName === 'add_multiple_homeworks' || toolName === 'add_test';
+                                const icon = hasError ? 'AlertCircle'
+                                  : hasLoading ? 'Clock01'
+                                  : toolName === 'get_school_data' ? 'Calendar02'
+                                  : toolName === 'manage_assignments' ? 'Pen02'
+                                  : 'CheckmarkCircle02';
 
                                 return (
-                                  <div key={toolName} className="flex flex-col gap-2 w-full max-w-full">
-                                    <button
-                                      onClick={() => {
-                                        setExpandedToolDetails(prev => ({
-                                          ...prev,
-                                          [`${msg.id}-${toolName}`]: !prev[`${msg.id}-${toolName}`]
-                                        }));
-                                      }}
-                                      className={cn(
-                                        "flex items-center justify-between gap-3 text-[12px] font-medium transition-all duration-200 border rounded-[14px] px-3.5 py-1.5 backdrop-blur-sm w-full outline-none",
-                                        hasError
-                                          ? "text-rose-700 dark:text-rose-300 bg-rose-500/10 border-rose-500/20 hover:bg-rose-500/15"
-                                          : hasLoading
-                                            ? "text-amber-700 dark:text-amber-300 bg-amber-500/10 border-amber-500/20 hover:bg-amber-500/15"
-                                            : isAddCommand
-                                              ? "text-blue-700 dark:text-blue-300 bg-blue-500/10 border-blue-500/20 hover:bg-blue-500/15"
-                                              : "text-emerald-700 dark:text-emerald-300 bg-emerald-500/10 border-emerald-500/20 hover:bg-emerald-500/15"
-                                      )}
-                                    >
-                                      <div className="flex items-center gap-2">
-                                        {isAddCommand ? (
-                                          <HugeIcon name="PlusSign" className={cn(
-                                            "w-3.5 h-3.5",
-                                            hasError ? "text-rose-600 dark:text-rose-400" : hasLoading ? "text-amber-600 dark:text-amber-400 animate-pulse" : "text-blue-600 dark:text-blue-400"
-                                          )} size={14} />
-                                        ) : (
-                                          <HugeIcon name="Search01" className={cn(
-                                            "w-3.5 h-3.5",
-                                            hasError ? "text-rose-600 dark:text-rose-400" : hasLoading ? "text-amber-600 dark:text-amber-400 animate-pulse" : "text-emerald-600 dark:text-emerald-400"
-                                          )} size={14} />
-                                        )}
-                                        <span>
-                                          {displayLabel}
-                                        </span>
-                                        <span className={cn(
-                                          "text-[10px] font-bold px-1.5 py-0.5 rounded-full",
-                                          hasError
-                                            ? "bg-rose-500/20 text-rose-800 dark:text-rose-200"
-                                            : hasLoading
-                                              ? "bg-amber-500/20 text-amber-800 dark:text-amber-200"
-                                              : isAddCommand
-                                                ? "bg-blue-500/20 text-blue-800 dark:text-blue-200"
-                                                : "bg-emerald-500/20 text-emerald-800 dark:text-emerald-200"
-                                        )}>
-                                          {count}
-                                        </span>
-                                      </div>
-                                      <svg
-                                        className={cn(
-                                          "w-3.5 h-3.5 transition-transform duration-200",
-                                          isExpanded ? "rotate-180" : "rotate-0",
-                                          hasError
-                                            ? "text-rose-600/80 dark:text-rose-400/80"
-                                            : hasLoading
-                                              ? "text-amber-600/80 dark:text-amber-400/80"
-                                              : isAddCommand
-                                                ? "text-blue-600/80 dark:text-blue-400/80"
-                                                : "text-emerald-600/80 dark:text-emerald-400/80"
-                                        )}
-                                        fill="none"
-                                        viewBox="0 0 24 24"
-                                        stroke="currentColor"
-                                        strokeWidth={1.5}
-                                      >
-                                        <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                                      </svg>
-                                    </button>
+                                  <TraceCollapsible
+                                    key={toolName}
+                                    open={!!expandedToolDetails[toolKey]}
+                                    onOpenChange={open => setExpandedToolDetails(prev => ({ ...prev, [toolKey]: open }))}
+                                  >
+                                    <TraceCollapsibleTrigger>
+                                      <TraceLine status={hasError ? 'error' : hasLoading ? 'running' : undefined}>
+                                        <TraceIcon><HugeIcon name={icon} size={16} /></TraceIcon>
+                                        <TraceTitle>{displayLabel}</TraceTitle>
+                                        {count > 1 && <TraceDescription>×{count}</TraceDescription>}
+                                        {hasError ? <TraceDescription>Failed</TraceDescription>
+                                          : hasLoading && <TraceDescription>Running</TraceDescription>}
+                                      </TraceLine>
+                                    </TraceCollapsibleTrigger>
+                                    <TraceCollapsibleContent className="space-y-2">
+                                      {calls.map((tc, idx) => {
+                                        const status = tc.status || 'success';
+                                        const hasArgs = tc.args && Object.keys(tc.args).length > 0;
 
-                                    <AnimatePresence>
-                                      {isExpanded && (
-                                        <motion.div
-                                          initial={{ height: 0, opacity: 0 }}
-                                          animate={{ height: 'auto', opacity: 1 }}
-                                          exit={{ height: 0, opacity: 0 }}
-                                          transition={{ duration: 0.2, ease: 'easeOut' }}
-                                          className="overflow-hidden pl-1"
-                                        >
-                                          <div className="flex flex-col gap-2 mt-1 py-1 w-full">
-                                            {calls.map((tc, idx) => {
-                                              const status = tc.status || 'success';
-                                              const hasArgs = tc.args && Object.keys(tc.args).length > 0;
-                                              
-                                              return (
-                                                <div
-                                                  key={idx}
-                                                  className={cn(
-                                                    "flex flex-col gap-2 p-2.5 rounded-[12px] border text-[11px] transition-colors w-full",
-                                                    status === 'error'
-                                                      ? "bg-rose-50 dark:bg-rose-950/20 border-rose-200/50 dark:border-rose-900/30"
-                                                      : status === 'loading'
-                                                        ? "bg-amber-50/50 dark:bg-amber-950/10 border-amber-200/50 dark:border-amber-900/30 animate-pulse"
-                                                        : "bg-zinc-50 dark:bg-zinc-900/40 border-zinc-200/60 dark:border-zinc-800/60"
-                                                  )}
-                                                >
-                                                  <div className="flex items-center justify-between">
-                                                    <span className="font-semibold text-zinc-500 dark:text-zinc-400">
-                                                      Execution #{idx + 1}
-                                                    </span>
-                                                    <span className={cn(
-                                                      "font-semibold px-2 py-0.5 rounded-full text-[10px] tracking-wide inline-flex items-center gap-1",
-                                                      status === 'success'
-                                                        ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300"
-                                                        : status === 'error'
-                                                          ? "bg-rose-100 text-rose-800 dark:bg-rose-950/40 dark:text-rose-300"
-                                                          : "bg-amber-100 text-amber-800 dark:bg-amber-950/40 dark:text-amber-300"
-                                                    )}>
-                                                      {status === 'success' && (
-                                                        <>
-                                                          <span className="w-1 h-1 rounded-full bg-emerald-500" />
-                                                          Succeeded
-                                                        </>
-                                                      )}
-                                                      {status === 'error' && (
-                                                        <>
-                                                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
-                                                          Failed
-                                                        </>
-                                                      )}
-                                                      {status === 'loading' && (
-                                                        <>
-                                                          <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-ping" />
-                                                          Executing...
-                                                        </>
-                                                      )}
-                                                    </span>
-                                                  </div>
+                                        return (
+                                          <div key={idx} className="min-w-0 space-y-1.5 rounded-lg bg-sky-500/[0.04] p-2.5 text-[11px] dark:bg-white/[0.04]">
+                                            <div className="flex flex-wrap items-center gap-x-2 font-medium">
+                                              {count > 1 && <span className="text-slate-600 dark:text-slate-400">Run {idx + 1}</span>}
+                                              <span className={status === 'error' ? 'text-rose-700 dark:text-rose-300' : 'text-slate-600 dark:text-slate-400'}>
+                                                {status === 'success' ? 'Succeeded' : status === 'error' ? 'Failed' : 'Running'}
+                                              </span>
+                                            </div>
 
-                                                  {status === 'error' && tc.error && (
-                                                    <div className="text-rose-600 dark:text-rose-400 bg-rose-500/5 p-2 rounded-lg border border-rose-500/10 font-normal leading-relaxed whitespace-pre-wrap">
-                                                      {tc.error}
-                                                    </div>
-                                                  )}
+                                            {status === 'error' && tc.error && (
+                                              <p className="break-words leading-relaxed text-rose-700 dark:text-rose-300">
+                                                {tc.error}
+                                              </p>
+                                            )}
 
-                                                  {hasArgs ? (
-                                                    <div className="grid grid-cols-2 gap-2 mt-1 pt-1.5 border-t border-zinc-200/50 dark:border-zinc-800/50">
-                                                      {Object.entries(tc.args).map(([key, val]) => {
-                                                        const displayKey = key.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
-                                                        
-                                                        if (val && Array.isArray(val)) {
-                                                          return (
-                                                            <div key={key} className="col-span-2 flex flex-col gap-1.5 mt-1 pt-1.5 border-t border-zinc-200/50 dark:border-zinc-800/40">
-                                                              <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-semibold tracking-wide">
-                                                                {displayKey} ({val.length})
-                                                              </span>
-                                                              <div className="flex flex-col gap-1.5">
-                                                                {val.map((item: any, itemIdx: number) => {
-                                                                  if (typeof item === 'object' && item !== null) {
-                                                                    return (
-                                                                      <div
-                                                                        key={itemIdx}
-                                                                        className="bg-white/60 dark:bg-zinc-800/55 border border-zinc-200/40 dark:border-zinc-700/40 rounded-[10px] p-2 flex flex-col gap-1.5 w-full"
-                                                                      >
-                                                                        <div className="flex items-center justify-between border-b border-zinc-200/30 dark:border-zinc-700/30 pb-1 mb-0.5">
-                                                                          <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-[11px]">
-                                                                            {item.title || item.question || `Item #${itemIdx + 1}`}
-                                                                          </span>
-                                                                          {item.className && (
-                                                                            <span className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-bold text-[9px] px-1.5 py-0.5 rounded-md">
-                                                                              {item.className}
-                                                                          </span>
-                                                                          )}
-                                                                        </div>
-                                                                        <div className="grid grid-cols-2 gap-1.5 text-[10px]">
-                                                                          {item.dueDate && (
-                                                                            <div className="flex flex-col">
-                                                                              <span className="text-zinc-400 dark:text-zinc-500 font-medium">Due Date</span>
-                                                                              <span className="text-zinc-600 dark:text-zinc-400">{item.dueDate}</span>
-                                                                            </div>
-                                                                          )}
-                                                                          {item.priority && (
-                                                                            <div className="flex flex-col">
-                                                                              <span className="text-zinc-400 dark:text-zinc-500 font-medium">Priority</span>
-                                                                              <span className="text-zinc-600 dark:text-zinc-400 capitalize">{item.priority}</span>
-                                                                            </div>
-                                                                          )}
-                                                                          {item.description && (
-                                                                            <div className="col-span-2 flex flex-col">
-                                                                              <span className="text-zinc-400 dark:text-zinc-500 font-medium">Description</span>
-                                                                              <span className="text-zinc-600 dark:text-zinc-400 break-words font-light leading-snug">{item.description}</span>
-                                                                            </div>
-                                                                          )}
-                                                                        </div>
+                                            {hasArgs ? (
+                                              <div className="grid grid-cols-2 gap-2 mt-1 pt-1.5 border-t border-zinc-200/50 dark:border-zinc-800/50">
+                                                {Object.entries(tc.args).map(([key, val]) => {
+                                                  const displayKey = key.split('_').map(w => w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
+
+                                                  if (val && Array.isArray(val)) {
+                                                    return (
+                                                      <div key={key} className="col-span-2 flex flex-col gap-1.5 mt-1 pt-1.5 border-t border-zinc-200/50 dark:border-zinc-800/40">
+                                                        <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-semibold tracking-wide">
+                                                          {displayKey} ({val.length})
+                                                        </span>
+                                                        <div className="divide-y divide-sky-100 dark:divide-white/10">
+                                                          {val.map((item: any, itemIdx: number) => {
+                                                            if (typeof item === 'object' && item !== null) {
+                                                              return (
+                                                                <div
+                                                                  key={itemIdx}
+                                                                  className="min-w-0 space-y-1 py-1.5"
+                                                                >
+                                                                  <div className="flex flex-wrap items-center justify-between gap-x-2">
+                                                                    <span className="font-semibold text-zinc-800 dark:text-zinc-200 text-[11px]">
+                                                                      {item.title || item.question || (item.action === 'delete'
+                                                                        ? 'Delete assignment'
+                                                                        : item.action === 'edit' ? 'Edit assignment' : `Item #${itemIdx + 1}`)}
+                                                                    </span>
+                                                                    {item.className && (
+                                                                      <span className="bg-blue-100 text-blue-800 dark:bg-blue-950 dark:text-blue-300 font-bold text-[9px] px-1.5 py-0.5 rounded-md">
+                                                                        {item.className}
+                                                                    </span>
+                                                                    )}
+                                                                  </div>
+                                                                  <div className="grid grid-cols-2 gap-1.5 text-[10px]">
+                                                                    {item.dueDate && (
+                                                                      <div className="flex flex-col">
+                                                                        <span className="text-zinc-400 dark:text-zinc-500 font-medium">Due Date</span>
+                                                                        <span className="text-zinc-600 dark:text-zinc-400">{item.dueDate}</span>
                                                                       </div>
-                                                                    );
-                                                                  }
-                                                                  return (
-                                                                    <div key={itemIdx} className="text-zinc-600 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-700 font-light text-[10px]">
-                                                                      {String(item)}
-                                                                    </div>
-                                                                  );
-                                                                })}
+                                                                    )}
+                                                                    {item.priority && (
+                                                                      <div className="flex flex-col">
+                                                                        <span className="text-zinc-400 dark:text-zinc-500 font-medium">Priority</span>
+                                                                        <span className="text-zinc-600 dark:text-zinc-400 capitalize">{item.priority}</span>
+                                                                      </div>
+                                                                    )}
+                                                                    {item.description && (
+                                                                      <div className="col-span-2 flex flex-col">
+                                                                        <span className="text-zinc-400 dark:text-zinc-500 font-medium">Description</span>
+                                                                        <span className="text-zinc-600 dark:text-zinc-400 break-words font-light leading-snug">{item.description}</span>
+                                                                      </div>
+                                                                    )}
+                                                                  </div>
+                                                                </div>
+                                                              );
+                                                            }
+                                                            return (
+                                                              <div key={itemIdx} className="text-zinc-600 dark:text-zinc-400 pl-2 border-l border-zinc-200 dark:border-zinc-700 font-light text-[10px]">
+                                                                {String(item)}
                                                               </div>
-                                                            </div>
-                                                          );
-                                                        }
+                                                            );
+                                                          })}
+                                                        </div>
+                                                      </div>
+                                                    );
+                                                  }
 
-                                                        let displayVal = '';
-                                                        if (val === null || val === undefined) {
-                                                          displayVal = 'None';
-                                                        } else if (typeof val === 'object') {
-                                                          displayVal = JSON.stringify(val);
-                                                        } else {
-                                                          displayVal = String(val);
-                                                        }
+                                                  let displayVal = '';
+                                                  if (val === null || val === undefined) {
+                                                    displayVal = 'None';
+                                                  } else if (typeof val === 'object') {
+                                                    displayVal = JSON.stringify(val);
+                                                  } else {
+                                                    displayVal = String(val);
+                                                  }
 
-                                                        return (
-                                                          <div key={key} className="flex flex-col gap-0.5 min-w-0">
-                                                            <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium tracking-wide">
-                                                              {displayKey}
-                                                            </span>
-                                                            <span className="text-[11px] text-zinc-700 dark:text-zinc-300 font-normal truncate hover:text-clip hover:whitespace-normal break-words" title={displayVal}>
-                                                              {displayVal}
-                                                            </span>
-                                                          </div>
-                                                        );
-                                                      })}
+                                                  return (
+                                                    <div key={key} className="flex flex-col gap-0.5 min-w-0">
+                                                      <span className="text-[10px] text-zinc-400 dark:text-zinc-500 font-medium tracking-wide">
+                                                        {displayKey}
+                                                      </span>
+                                                      <span className="text-[11px] text-zinc-700 dark:text-zinc-300 font-normal truncate hover:text-clip hover:whitespace-normal break-words" title={displayVal}>
+                                                        {displayVal}
+                                                      </span>
                                                     </div>
-                                                  ) : (
-                                                    <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-normal italic mt-0.5">
-                                                      No parameters passed
-                                                    </div>
-                                                  )}
-                                                </div>
-                                              );
-                                            })}
+                                                  );
+                                                })}
+                                              </div>
+                                            ) : (
+                                              <div className="text-[10px] text-zinc-400 dark:text-zinc-500 font-normal italic mt-0.5">
+                                                No parameters passed
+                                              </div>
+                                            )}
                                           </div>
-                                        </motion.div>
-                                      )}
-                                    </AnimatePresence>
-                                  </div>
+                                        );
+                                      })}
+                                    </TraceCollapsibleContent>
+                                  </TraceCollapsible>
                                 );
                               })}
-                            </div>
+                            </Trace>
                           );
                         })()}
 
@@ -548,6 +473,7 @@ export const MessageItem = ({
               <BulkAddHomeworkDisplay
                 homeworks={msg.bulkAddDisplay.homeworks}
                 classes={msg.bulkAddDisplay.classes}
+                itemType={msg.bulkAddDisplay.itemType}
               />
             </div>
           )}

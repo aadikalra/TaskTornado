@@ -32,6 +32,7 @@ import { HomeworkLinkInput } from './HomeworkLinkInput';
 import { TestTimePicker } from './TestTimePicker';
 import { QuickFillInput } from '@/components/main-app/QuickFillInput';
 import { format, addDays } from 'date-fns';
+import { normalizeStudyMaterialUrl } from '@/lib/utils/study-materials';
 
 type StudyMaterialLink = { id: string; url: string; title?: string };
 type TestEntryMode = 'normal' | 'quick-fill';
@@ -237,7 +238,11 @@ Return ONLY valid JSON, no explanation, no markdown.`,
 
     const materialsList = studyMaterials
       .filter((m) => m.url.trim() !== '')
-      .map((m) => ({ url: m.url.trim(), title: m.title?.trim() }));
+      .map((m) => {
+        const url = normalizeStudyMaterialUrl(m.url);
+        const trimmedTitle = m.title?.trim();
+        return trimmedTitle ? { url, title: trimmedTitle } : { url };
+      });
 
     // Format the date with time if provided
     let testDateTime = new Date(testDate);

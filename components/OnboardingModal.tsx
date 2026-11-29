@@ -39,9 +39,7 @@ interface OnboardingModalProps {
   onStartTour?: () => void;
 }
 
-type OnboardingStep = 'welcome' | 'grade' | 'math-acceleration' | 'language' | 'electives' | 'summary' | 'app-intro';
-
-const INTRO_STEPS = ['Dashboard', 'Navigation', 'Tools', 'Ready'] as const;
+type OnboardingStep = 'welcome' | 'grade' | 'math-acceleration' | 'language' | 'electives' | 'summary' | 'complete';
 
 interface ClassSuggestion {
   name: string;
@@ -166,8 +164,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
   const [wantsLanguage, setWantsLanguage] = React.useState<boolean | null>(null); // for 10-12 optional
   const [electiveSearch, setElectiveSearch] = React.useState<string>('');
   const [isLoading, setIsLoading] = React.useState<boolean>(false);
-  const [introSlide, setIntroSlide] = React.useState<number>(0);
-  const [createdClassNames, setCreatedClassNames] = React.useState<string[]>([]);
   const [setupError, setSetupError] = React.useState<string>('');
 
   // Compute the full language class name
@@ -213,8 +209,6 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
       setLanguageLevel(1);
       setWantsLanguage(null);
       setElectiveSearch('');
-      setIntroSlide(0);
-      setCreatedClassNames([]);
       setSetupError('');
     }
   }, [isOpen]);
@@ -377,18 +371,14 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
         planned.push({ name: fullLanguageName, icon: 'LanguageCircle' });
       }
 
-      const configuredNames: string[] = [];
       for (const item of planned) {
         if (!existingNames.has(item.name.trim().toLowerCase())) {
           await addClass(item.name, item.icon as Parameters<typeof addClass>[1]);
           existingNames.add(item.name.trim().toLowerCase());
         }
-        configuredNames.push(item.name);
       }
 
-      setCreatedClassNames(configuredNames);
-      setIntroSlide(0);
-      setCurrentStep('app-intro');
+      setCurrentStep('complete');
     } catch (error) {
       console.error('Failed to create classes:', error);
       setSetupError(
@@ -445,7 +435,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
     return (
       <AnimatePresence mode="wait">
         <motion.div
-          key={currentStep === 'app-intro' ? `app-intro-${introSlide}` : currentStep}
+          key={currentStep}
           initial="initial"
           animate="animate"
           exit="exit"
@@ -490,7 +480,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       transition={{ delay: 0.2 }}
                       className="text-sm sm:text-base text-sky-700/50 dark:text-sky-300/50 max-w-sm mb-8 leading-relaxed"
                     >
-                      Let&apos;s get your workspace set up — it only takes a minute.
+                      Set up your classes.
                     </motion.p>
 
                     {/* CTA */}
@@ -503,7 +493,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       onClick={handleNext}
                       className="flex items-center gap-2 px-6 py-3 text-[13px] font-bold text-white bg-[#275085] dark:bg-[#4a9cdb] rounded-full hover:bg-[#1f3f6b] dark:hover:bg-[#3d8bc4] shadow-lg shadow-[#275085]/15 dark:shadow-[#4a9cdb]/15 transition-all active:scale-95"
                     >
-                      Let&apos;s Go
+                      Start setup
                       <HugeIcon name="ArrowRight01" size={16} className="w-4 h-4" />
                     </motion.button>
 
@@ -533,7 +523,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       </div>
                       <div className="px-5 pb-5">
                         <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-5">
-                          Select your current grade level to see suggested course maps.
+                          Choose your grade.
                         </p>
 
                         <div className="grid grid-cols-2 gap-3">
@@ -610,7 +600,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                         </div>
                         <div className="px-5 pb-5">
                           <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-5">
-                            Are you taking a world language this year?
+                            Taking a world language?
                           </p>
                           <div className="grid grid-cols-2 gap-3">
                             <button
@@ -650,7 +640,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                         </div>
                         <div className="px-5 pb-5">
                           <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-5">
-                            Choose your language and level.
+                            Choose a language and level.
                           </p>
 
                           {/* Language Choice */}
@@ -754,7 +744,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       </div>
                       <div className="px-5 pb-5">
                         <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-5">
-                          Drag the slider to set your math level.
+                          Choose your math level.
                         </p>
 
                         {/* Level labels — show actual course names */}
@@ -855,8 +845,8 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       <div className="px-5 pb-5">
                         <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-4">
                           {maxElectives === 1
-                            ? 'Select 1 elective you\'re taking this year.'
-                            : `Select ${maxElectives} electives you\'re taking this year.`
+                            ? 'Choose 1 elective.'
+                            : `Choose ${maxElectives} electives.`
                           }
                         </p>
 
@@ -916,19 +906,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                     <div className="bg-[#f5f9fc] dark:bg-zinc-800 rounded-[24px] overflow-hidden">
                       <div className="px-5 pt-4 pb-2">
                         <span className="text-[13px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em]">
-                          Your Workspace
+                          Review classes
                         </span>
                       </div>
                       <div className="px-5 pb-5">
-                        <p className="text-sm text-sky-700/50 dark:text-sky-300/50 mb-5">
-                          Review your course load before we finalize your workspace.
-                        </p>
-
                         <div className="space-y-5">
                           {/* Core */}
                           <div>
                             <span className="text-[11px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em] mb-2 block">
-                              Core Curriculum
+                              Core classes
                             </span>
                             <div className="space-y-1">
                               {(() => {
@@ -954,7 +940,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                           {/* Electives */}
                           <div>
                             <span className="text-[11px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em] mb-2 block">
-                              Elective Selection
+                              Electives
                             </span>
                             <div className="space-y-1">
                               {selectedElectives.map((electiveName, idx) => (
@@ -982,182 +968,15 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                   </div>
                 );
 
-              case 'app-intro':
+              case 'complete':
                 return (
-                  <div className="space-y-4 py-1">
-                    {introSlide === 0 && (
-                      <div className="bg-[#f5f9fc] dark:bg-zinc-800 rounded-[24px] p-5 space-y-4">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-[13px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em]">
-                            1. Your Dashboard Hub
-                          </span>
-                          {createdClassNames.length > 0 && (
-                            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#ebf6b5]/70 dark:bg-sky-500/20 text-sky-700 dark:text-sky-300 border border-[#d4e88e]/50 dark:border-sky-500/20">
-                              <HugeIcon name="CheckmarkCircle02" size={13} className="w-3.5 h-3.5" />
-                              {createdClassNames.length} {createdClassNames.length === 1 ? 'class' : 'classes'} ready
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm text-sky-800/80 dark:text-sky-200/80 leading-relaxed">
-                          Your schedule is all set up! Everything in TaskTornado starts from your dashboard:
-                        </p>
-                        <div className="grid gap-2.5">
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Book03" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">My Classes</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Use your course cards to add homework or tests right inside each class, expand longer task lists, or share class invites.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-[#ebf6b5]/70 dark:bg-emerald-500/15 text-sky-700 dark:text-emerald-300 shrink-0">
-                              <HugeIcon name="CheckmarkCircle02" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Homework & Tasks</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Track due dates, set priorities, pin top items, and check tasks off as you finish them.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Calendar02" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Weekly Calendar & Upcoming Tests</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Scan the week ahead at the top of your dashboard and keep exam prep organized below your classes.
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {introSlide === 1 && (
-                      <div className="bg-[#f5f9fc] dark:bg-zinc-800 rounded-[24px] p-5 space-y-4">
-                        <span className="text-[13px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em] block">
-                          2. Navigation & Instant Search
-                        </span>
-                        <p className="text-sm text-sky-800/80 dark:text-sky-200/80 leading-relaxed">
-                          The floating top bar follows you across pages so core shortcuts are always one click away:
-                        </p>
-                        <div className="grid gap-2.5">
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Home02" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Home, Calendar & Grades</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Switch between your dashboard, full monthly/weekly calendar, and grade calculator anytime.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Search01" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Instant Search (⌘K) & Aurora AI</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Press Search (or ⌘K) to jump straight to any class or task, and tap the sparkle icon for Aurora AI study help.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-[#ebf6b5]/70 dark:bg-emerald-500/15 text-sky-700 dark:text-emerald-300 shrink-0">
-                              <HugeIcon name="Pen02" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Profile Menu → Edit Nav</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Click your initials in the top-right corner to pin your favorite extra pages directly onto the main nav bar.
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {introSlide === 2 && (
-                      <div className="bg-[#f5f9fc] dark:bg-zinc-800 rounded-[24px] p-5 space-y-4">
-                        <span className="text-[13px] font-bold text-sky-500 dark:text-sky-400 uppercase tracking-[0.1em] block">
-                          3. Study Tools, Breaks & Settings
-                        </span>
-                        <p className="text-sm text-sky-800/80 dark:text-sky-200/80 leading-relaxed">
-                          Open the <span className="font-semibold text-sky-900 dark:text-white">Tools</span> dropdown in the top right whenever you need extra study or focus tools:
-                        </p>
-                        <div className="grid gap-2.5">
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Timer01" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Study Timer, Web Saves & AI Suite</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Run a focus timer, save helpful links in Web Saves, or explore study tools like Quizzes, Flashcards, and Writing Assist.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-[#ebf6b5]/70 dark:bg-emerald-500/15 text-sky-700 dark:text-emerald-300 shrink-0">
-                              <HugeIcon name="Gameboy" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Games, Tutorials & Changelog</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Take quick brain breaks with built-in Games or check Tutorials anytime you want a refresher.
-                              </p>
-                            </div>
-                          </div>
-                          <div className="flex items-start gap-3 p-3.5 rounded-2xl bg-white/75 dark:bg-gray-900/50 border border-sky-100/70 dark:border-gray-700/70">
-                            <div className="p-2 rounded-xl bg-sky-100/80 dark:bg-sky-500/15 text-sky-600 dark:text-sky-400 shrink-0">
-                              <HugeIcon name="Settings02" size={16} className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-bold text-sky-900 dark:text-white">Customize Anytime in Settings</p>
-                              <p className="text-xs text-sky-700/65 dark:text-sky-300/65 leading-relaxed">
-                                Toggle themes, dashboard widgets, class setup, or restart the Feature Tour whenever you like.
-                              </p>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    )}
-
-                    {introSlide === 3 && (
-                      <div className="bg-[#f5f9fc] dark:bg-zinc-800 rounded-[24px] p-6 text-center space-y-4">
-                        <div className="w-14 h-14 mx-auto rounded-2xl bg-[#ebf6b5]/70 dark:bg-sky-500/15 border border-[#d4e88e]/50 dark:border-sky-500/20 flex items-center justify-center text-[#275085] dark:text-sky-300">
-                          <HugeIcon name="CheckmarkCircle02" size={28} className="w-7 h-7" />
-                        </div>
-                        <div className="space-y-2 max-w-md mx-auto">
-                          <h2 className="text-xl font-bold text-sky-900 dark:text-white tracking-tight">
-                            You&apos;re Ready to Explore
-                          </h2>
-                          <p className="text-sm text-sky-700/70 dark:text-sky-300/70 leading-relaxed">
-                            Want a quick 30-second live walkthrough pointing directly at each control on your dashboard, or are you ready to dive straight in?
-                          </p>
-                        </div>
-                        {createdClassNames.length > 0 && (
-                          <div className="flex flex-wrap justify-center gap-1.5 pt-1">
-                            {createdClassNames.map((className) => (
-                              <span
-                                key={className}
-                                className="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/80 dark:bg-gray-900/60 border border-sky-100 dark:border-gray-700 text-sky-800 dark:text-sky-200"
-                              >
-                                {className}
-                              </span>
-                            ))}
-                          </div>
-                        )}
-                      </div>
-                    )}
+                  <div className="flex flex-col items-center gap-4 py-8 text-center sm:py-10">
+                    <div className="grid size-14 place-items-center rounded-2xl border border-[#d4e88e]/50 bg-[#ebf6b5]/70 text-[#275085] dark:border-sky-500/20 dark:bg-sky-500/15 dark:text-sky-300">
+                      <HugeIcon name="CheckmarkCircle02" size={28} />
+                    </div>
+                    <p className="text-sm text-sky-800 dark:text-sky-200">
+                      Add homework and tests from your dashboard.
+                    </p>
                   </div>
                 );
 
@@ -1170,7 +989,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
     );
   };
 
-  const isAppIntro = currentStep === 'app-intro';
+  const isComplete = currentStep === 'complete';
 
   return (
     <dialog
@@ -1180,7 +999,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
         e.preventDefault();
         if (!isLoading) onClose();
       }}
-      className="hidden open:flex fixed inset-0 z-[100] m-0 p-0 sm:p-4 max-w-none max-h-none w-screen h-dvh bg-transparent items-center justify-center backdrop:bg-[#fffaf4]/80 dark:backdrop:bg-gray-950/80 backdrop:backdrop-blur-sm"
+      className={`hidden open:flex fixed inset-0 z-[100] m-0 max-w-none max-h-none w-screen h-dvh bg-transparent items-center justify-center backdrop:bg-[#fffaf4]/80 dark:backdrop:bg-gray-950/80 backdrop:backdrop-blur-sm ${isComplete ? 'p-4' : 'p-0 sm:p-4'}`}
     >
       {isOpen && (
       <motion.div
@@ -1188,7 +1007,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.96, y: 20 }}
         transition={{ duration: 0.2, ease: [0.16, 1, 0.3, 1] }}
-        className="w-full h-full sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:max-w-2xl bg-white dark:bg-gray-900 sm:rounded-[28px] sm:border sm:border-sky-100 dark:sm:border-gray-800 sm:shadow-2xl sm:shadow-sky-500/5 overflow-hidden flex flex-col relative"
+        className={`w-full sm:max-h-[calc(100dvh-2rem)] bg-white dark:bg-gray-900 sm:shadow-2xl sm:shadow-sky-500/5 overflow-hidden flex flex-col relative ${isComplete ? 'max-h-[calc(100dvh-2rem)] max-w-md rounded-[28px] border border-sky-100 dark:border-gray-800' : 'h-full sm:h-auto sm:max-w-2xl sm:rounded-[28px] sm:border sm:border-sky-100 dark:sm:border-gray-800'}`}
       >
         {/* Header — hidden on welcome step */}
         {currentStep !== 'welcome' && (
@@ -1202,12 +1021,12 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                 className="w-5 h-5"
               />
               <h1 id={headingId} className="text-lg font-bold text-sky-900 dark:text-white">
-                {isAppIntro ? 'Meet TaskTornado' : 'Set up your workspace'}
+                {isComplete ? 'Classes are ready' : 'Set up your classes'}
               </h1>
             </div>
             <button
               type="button"
-              aria-label={isAppIntro ? 'Close app intro' : 'Close setup wizard'}
+              aria-label="Close setup wizard"
               disabled={isLoading}
               onClick={onClose}
               className="p-2 text-sky-400 hover:text-sky-900 dark:text-sky-500 dark:hover:text-white hover:bg-sky-50 dark:hover:bg-gray-800 rounded-full transition-colors disabled:opacity-40"
@@ -1217,51 +1036,34 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
           </div>
         )}
 
-        {/* Progress & Step Pills — hidden on welcome */}
-        {currentStep !== 'welcome' && (
+        {/* Progress & Step Pills */}
+        {currentStep !== 'welcome' && !isComplete && (
           <>
             <div className="px-5 pt-3 pb-2 flex items-center justify-between">
               <div className="flex flex-wrap items-center gap-1.5">
-                {isAppIntro ? (
-                  INTRO_STEPS.map((label, i) => (
-                    <React.Fragment key={label}>
-                      <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold transition-colors ${introSlide === i
+                {allSteps.map((s, i) => {
+                  const stepLabels: Record<string, string> = {
+                    'grade': 'Grade',
+                    'language': 'Language',
+                    'math-acceleration': 'Math',
+                    'electives': 'Electives',
+                    'summary': 'Review'
+                  };
+                  return (
+                    <React.Fragment key={s}>
+                      <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold transition-colors ${displayStepIndex === i
                         ? 'bg-[#ebf6b5]/60 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400'
-                        : i < introSlide
+                        : i < displayStepIndex
                           ? 'text-sky-600/60 dark:text-sky-400/60'
                           : 'text-sky-600/30 dark:text-sky-400/30'
                         }`}>
                         <span>{i + 1}.</span>
-                        <span>{label}</span>
+                        <span>{stepLabels[s]}</span>
                       </div>
-                      {i < INTRO_STEPS.length - 1 && <span className="text-sky-600/30 dark:text-sky-400/30 text-[10px]">→</span>}
+                      {i < allSteps.length - 1 && <span className="text-sky-600/30 dark:text-sky-400/30 text-[10px]">→</span>}
                     </React.Fragment>
-                  ))
-                ) : (
-                  allSteps.map((s, i) => {
-                    const stepLabels: Record<string, string> = {
-                      'grade': 'Grade',
-                      'language': 'Language',
-                      'math-acceleration': 'Math',
-                      'electives': 'Electives',
-                      'summary': 'Review'
-                    };
-                    return (
-                      <React.Fragment key={s}>
-                        <div className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-[10px] font-bold transition-colors ${displayStepIndex === i
-                          ? 'bg-[#ebf6b5]/60 dark:bg-sky-500/20 text-sky-600 dark:text-sky-400'
-                          : i < displayStepIndex
-                            ? 'text-sky-600/60 dark:text-sky-400/60'
-                            : 'text-sky-600/30 dark:text-sky-400/30'
-                          }`}>
-                          <span>{i + 1}.</span>
-                          <span>{stepLabels[s]}</span>
-                        </div>
-                        {i < allSteps.length - 1 && <span className="text-sky-600/30 dark:text-sky-400/30 text-[10px]">→</span>}
-                      </React.Fragment>
-                    );
-                  })
-                )}
+                  );
+                })}
               </div>
             </div>
 
@@ -1272,9 +1074,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                   className="h-full bg-sky-500 dark:bg-sky-400 rounded-full"
                   initial={{ width: 0 }}
                   animate={{
-                    width: isAppIntro
-                      ? `${((introSlide + 1) / INTRO_STEPS.length) * 100}%`
-                      : `${((displayStepIndex + 1) / allSteps.length) * 100}%`
+                    width: `${((displayStepIndex + 1) / allSteps.length) * 100}%`
                   }}
                   transition={{ duration: 0.4, ease: "easeInOut" }}
                 />
@@ -1284,69 +1084,33 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
         )}
 
         {/* Content Area */}
-        <div className="flex-1 px-5 pb-4 overflow-y-auto custom-scrollbar min-h-[300px]">
+        <div className={`flex-1 overflow-y-auto px-5 pb-4 custom-scrollbar ${isComplete ? 'min-h-0' : 'min-h-[300px]'}`}>
           {renderStepContent()}
         </div>
 
         {/* Footer Navigation — hidden on welcome step */}
         {currentStep !== 'welcome' && (
           <div className="flex items-center justify-between gap-3 px-5 py-4 border-t border-sky-100/60 dark:border-gray-800">
-            {isAppIntro ? (
-              <>
+            {isComplete ? (
+              <div className="ml-auto flex flex-wrap items-center justify-end gap-2">
+                {onStartTour && (
+                  <button
+                    type="button"
+                    onClick={onStartTour}
+                    className="h-10 rounded-full border border-sky-200 px-4 text-[13px] font-semibold text-sky-700 transition-colors hover:bg-sky-50 dark:border-gray-700 dark:text-sky-300 dark:hover:bg-gray-800"
+                  >
+                    Take a tour
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={() => setIntroSlide((prev) => Math.max(0, prev - 1))}
-                  disabled={introSlide === 0}
-                  className="h-10 px-4 text-[13px] font-semibold text-sky-600 dark:text-sky-400 hover:text-sky-900 dark:hover:text-white hover:bg-sky-50 dark:hover:bg-gray-800 border border-sky-200 dark:border-gray-700 rounded-full transition-colors disabled:opacity-0 disabled:pointer-events-none flex items-center gap-1.5"
+                  onClick={onClose}
+                  className="flex h-10 items-center gap-1.5 rounded-full bg-[#275085] px-5 text-[13px] font-semibold text-white transition-colors hover:bg-[#1f3f6b] dark:bg-[#4a9cdb] dark:hover:bg-[#3d8bc4]"
                 >
-                  <HugeIcon name="ArrowLeft01" size={14} className="w-3.5 h-3.5" />
-                  Back
+                  Open dashboard
+                  <HugeIcon name="ArrowRight01" size={14} className="size-3.5" />
                 </button>
-
-                {introSlide < INTRO_STEPS.length - 1 ? (
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="h-10 px-3.5 text-[13px] font-semibold text-sky-600/70 dark:text-sky-400/70 hover:text-sky-900 dark:hover:text-white rounded-full transition-colors"
-                    >
-                      Skip Intro
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setIntroSlide((prev) => Math.min(INTRO_STEPS.length - 1, prev + 1))}
-                      className="h-10 px-5 text-[13px] font-semibold text-white bg-[#275085] dark:bg-[#4a9cdb] hover:bg-[#1f3f6b] dark:hover:bg-[#3d8bc4] rounded-full shadow-lg shadow-[#275085]/15 dark:shadow-[#4a9cdb]/15 transition-all active:scale-95 flex items-center gap-1.5"
-                    >
-                      Next
-                      <HugeIcon name="ArrowRight01" size={14} className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ) : (
-                  <div className="flex flex-wrap items-center justify-end gap-2">
-                    <button
-                      type="button"
-                      onClick={onClose}
-                      className="h-10 px-4 text-[13px] font-semibold text-sky-700 dark:text-sky-300 bg-[#ebf6b5]/60 dark:bg-[#ebf6b5]/10 hover:bg-[#ebf6b5] border border-[#d4e88e]/50 dark:border-[#d4e88e]/20 rounded-full transition-colors"
-                    >
-                      Go to Dashboard
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (onStartTour) {
-                          onStartTour();
-                        } else {
-                          onClose();
-                        }
-                      }}
-                      className="h-10 px-5 text-[13px] font-semibold text-white bg-[#275085] dark:bg-[#4a9cdb] hover:bg-[#1f3f6b] dark:hover:bg-[#3d8bc4] rounded-full shadow-lg shadow-[#275085]/15 dark:shadow-[#4a9cdb]/15 transition-all active:scale-95 flex items-center gap-1.5"
-                    >
-                      Take Live Spotlight Tour
-                      <HugeIcon name="ArrowRight01" size={14} className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                )}
-              </>
+              </div>
             ) : (
               <>
                 <button
@@ -1371,7 +1135,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                     ) : (
                       <>
                         <HugeIcon name="CheckmarkCircle02" size={16} className="w-4 h-4" />
-                        Create Classes &amp; Continue
+                        Add classes
                       </>
                     )}
                   </button>
@@ -1385,7 +1149,7 @@ export const OnboardingModal: React.FC<OnboardingModalProps> = ({ isOpen, onClos
                       : 'bg-sky-100 dark:bg-gray-800 text-sky-400/50 dark:text-sky-500/30 cursor-not-allowed'
                       }`}
                   >
-                    Next Step
+                    Next
                     <HugeIcon name="ArrowRight01" size={14} className="w-3.5 h-3.5" />
                   </button>
                 )}

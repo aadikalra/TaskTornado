@@ -1,26 +1,17 @@
 'use client';
 
-import {
-  BookOpen,
-  Clock3,
-  Gauge,
-  GraduationCap,
-  Languages,
-  PenLine,
-  Sparkles,
-  WandSparkles,
-} from 'lucide-react';
-
+import { Gauge } from 'lucide-react';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
+  DialogDescription,
   DialogTitle,
   DialogTrigger,
 } from '@/components/ui/dialog';
 import Link from 'next/link';
 import { AI_PROVIDERS, type AiConnectionSummary } from '@/lib/ai/providers';
 import { AI_DAILY_ALLOWANCE_ENABLED, type AiAction, type ServerPlanTier } from '@/lib/ai/config';
-import { cn } from '@/lib/utils';
 
 export type AIUsageSummary = {
   tier: ServerPlanTier;
@@ -43,66 +34,27 @@ type Props = {
   summary: AIUsageSummary | null;
   loading: boolean;
   selectedAction: 'quick' | 'tutor';
-
 };
 
-const ACTIONS: Array<{
-  action: AiAction;
-  label: string;
-  shortLabel: string;
-  icon: typeof Sparkles;
-  group: 'chat' | 'tools';
-}> = [
+const ACTION_GROUPS = [
   {
-    action: 'quick',
-    label: 'Quick chat',
-    shortLabel: 'Quick',
-    icon: Sparkles,
-    group: 'chat',
+    label: 'Chat',
+    actions: [
+      { action: 'quick', label: 'Quick chat' },
+      { action: 'tutor', label: 'Deep chat' },
+    ],
   },
   {
-    action: 'tutor',
-    label: 'Tutor mode',
-    shortLabel: 'Tutor',
-    icon: GraduationCap,
-    group: 'chat',
+    label: 'Tools',
+    actions: [
+      { action: 'bulk_generation', label: 'Study sets' },
+      { action: 'translation', label: 'Translation' },
+      { action: 'grader', label: 'Grading help' },
+      { action: 'copilot', label: 'Writing help' },
+      { action: 'guardian', label: 'Guardian chat' },
+    ],
   },
-  {
-    action: 'bulk_generation',
-    label: 'Study sets',
-    shortLabel: 'Study',
-    icon: WandSparkles,
-    group: 'tools',
-  },
-  {
-    action: 'translation',
-    label: 'Translation',
-    shortLabel: 'Translate',
-    icon: Languages,
-    group: 'tools',
-  },
-  {
-    action: 'grader',
-    label: 'Grading help',
-    shortLabel: 'Grader',
-    icon: BookOpen,
-    group: 'tools',
-  },
-  {
-    action: 'copilot',
-    label: 'Writing help',
-    shortLabel: 'Writing',
-    icon: PenLine,
-    group: 'tools',
-  },
-  {
-    action: 'guardian',
-    label: 'Guardian chat',
-    shortLabel: 'Guardian',
-    icon: Gauge,
-    group: 'tools',
-  },
-];
+] as const;
 
 function remaining(used: number, limit: number) {
   return Math.max(0, limit - used);
@@ -116,38 +68,6 @@ function formatReset(resetAt?: string) {
   }).format(new Date(resetAt));
 }
 
-function Progress({
-  used,
-  limit,
-  className,
-}: {
-  used: number;
-  limit: number;
-  className?: string;
-}) {
-  const percent = limit > 0 ? Math.min(100, (used / limit) * 100) : 100;
-  return (
-    <div
-      className={cn(
-        'h-1.5 overflow-hidden rounded-full bg-sky-100 dark:bg-sky-900/40',
-        className
-      )}
-    >
-      <div
-        className={cn(
-          'h-full rounded-full transition-[width] duration-500',
-          percent >= 90
-            ? 'bg-rose-500 dark:bg-rose-400'
-            : percent >= 70
-              ? 'bg-amber-500 dark:bg-amber-400'
-              : 'bg-sky-500 dark:bg-sky-400'
-        )}
-        style={{ width: `${percent}%` }}
-      />
-    </div>
-  );
-}
-
 export function AIQuotaPopover({
   summary,
   loading,
@@ -159,17 +79,7 @@ export function AIQuotaPopover({
   const combinedLimit = summary?.limits.combined || 0;
   const combinedUsed = summary?.usage.combined || 0;
   const combinedLeft = remaining(combinedUsed, combinedLimit);
-  const remainingPercent =
-    combinedLimit > 0 ? Math.round((combinedLeft / combinedLimit) * 100) : 0;
-  const selectedUsed = summary?.usage.actions[selectedAction] || 0;
-  const selectedLimit = summary?.limits[selectedAction] || 0;
-  const selectedLeft = remaining(selectedUsed, selectedLimit);
-  const ringColor =
-    remainingPercent <= 10
-      ? 'text-rose-500 dark:text-rose-400'
-      : remainingPercent <= 30
-        ? 'text-amber-500 dark:text-amber-400'
-        : 'text-sky-500 dark:text-sky-400';
+  const usedPercent = combinedLimit > 0 ? Math.min(100, (combinedUsed / combinedLimit) * 100) : 0;
 
   return (
     <Dialog>
@@ -186,128 +96,92 @@ export function AIQuotaPopover({
         </button>
       </DialogTrigger>
 
-      <DialogContent
-        className="gap-0 max-h-[min(640px,calc(100vh-24px))] w-[min(340px,calc(100vw-24px))] overflow-y-auto overscroll-contain rounded-3xl border border-sky-100/50 bg-white/95 p-0 shadow-2xl backdrop-blur-xl dark:border-sky-500/10 dark:bg-gray-900/95"
-      >
-        <div className="flex items-center justify-between border-b border-sky-100/50 bg-sky-50/50 pl-5 pr-11 py-3.5 dark:border-sky-500/10 dark:bg-sky-500/5">
-          <div>
-            <p className="text-[10px] font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
-              {ownKey && provider ? AI_PROVIDERS[provider].name : 'Free Plan'}
-            </p>
-            <DialogTitle className="text-sm font-semibold text-sky-950 dark:text-sky-100">
-              {ownKey ? 'Your own API key' : 'AI Allowance'}
-            </DialogTitle>
-          </div>
-          <div className="flex items-center gap-1.5 rounded-full border border-sky-100/50 bg-white px-2.5 py-1 text-[11px] font-medium text-sky-600 shadow-sm dark:border-sky-500/10 dark:bg-gray-800 dark:text-sky-400">
-            <Clock3 className="h-3 w-3" />
-            Resets {formatReset(summary?.resetAt)}
-          </div>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] w-[min(25rem,calc(100vw-2rem))] gap-0 overflow-y-auto overscroll-contain rounded-[28px] border-sky-100 bg-white p-0 shadow-2xl dark:border-gray-800 dark:bg-gray-900">
+        <div className="border-b border-sky-100 px-6 py-4 pr-12 dark:border-gray-800">
+          <DialogTitle className="text-base font-bold leading-snug text-sky-950 dark:text-white">
+            {ownKey ? 'Your own API key' : 'AI allowance'}
+          </DialogTitle>
+          <DialogDescription className="mt-1 text-xs text-slate-600 dark:text-slate-400">
+            {ownKey && provider ? AI_PROVIDERS[provider].name : 'Free plan'}
+            {summary && <> · {ownKey ? 'Free allowance resets' : 'Resets'} {formatReset(summary.resetAt)}</>}
+          </DialogDescription>
         </div>
 
         {ownKey && (
-          <div className="border-b border-sky-100 px-5 py-4 text-sm text-sky-700 dark:border-sky-900 dark:text-sky-300">
+          <div className="border-b border-sky-100 px-6 py-4 text-sm text-sky-950 dark:border-gray-800 dark:text-sky-100">
             <p className="font-semibold">{summary?.connection?.model}</p>
-            <p className="mt-2 text-xs leading-relaxed">Personal-key requests do not use the free allowance shown below. Provider charges and rate limits apply. Ramblr uses your key with Groq; otherwise it uses the free speech allowance.</p>
-          </div>
-        )}
-        <div className="px-5 py-5">
-          <div className="mb-3 flex items-end justify-between">
-            <div>
-              <p className="text-4xl font-bold tracking-tight text-sky-950 dark:text-sky-100">
-                {loading || !summary ? '—' : combinedLeft}
-              </p>
-              <p className="text-xs font-medium text-sky-600/70 dark:text-sky-400/70">
-                actions remaining today
-              </p>
-            </div>
-            <p className="text-xs font-semibold text-sky-900/40 dark:text-sky-100/40 pb-0.5">
-              {combinedUsed} / {combinedLimit} used
+            <p className="mt-1 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+              Requests with your key use your provider’s limits and may incur charges. The free allowance below is separate. Ramblr uses your key with Groq and otherwise uses the free speech allowance.
             </p>
           </div>
-          <Progress used={combinedUsed} limit={combinedLimit} />
-        </div>
+        )}
 
-        <div className="space-y-5 px-5 pb-5">
-          <div>
-            <div className="mb-2.5 flex items-center justify-between">
-              <h4 className="text-xs font-bold uppercase tracking-wider text-sky-900/40 dark:text-sky-100/40">
-                Chat Modes
-              </h4>
-              <span className="text-[10px] font-semibold text-sky-600 dark:text-sky-400">
-                {selectedLeft} {selectedAction === 'quick' ? 'Quick' : 'Tutor'} left
-              </span>
+        {summary ? (
+          <div className="px-6 py-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <p className="text-sm font-semibold text-sky-950 dark:text-sky-50">
+                <span className="tabular-nums">{combinedLeft}</span> actions left today
+              </p>
+              <p className="text-xs tabular-nums text-slate-600 dark:text-slate-400">
+                {combinedUsed} / {combinedLimit} used
+              </p>
             </div>
-            <div className="grid grid-cols-2 gap-2.5">
-              {ACTIONS.filter((item) => item.group === 'chat').map((item) => {
-                const used = summary?.usage.actions[item.action] || 0;
-                const limit = summary?.limits[item.action] || 0;
-                const Icon = item.icon;
-                const isSelected = selectedAction === item.action;
-                return (
-                  <div
-                    key={item.action}
-                    className={cn(
-                      'relative overflow-hidden rounded-xl border p-3 transition-colors',
-                      isSelected
-                        ? 'border-sky-200 bg-sky-50/50 dark:border-sky-500/30 dark:bg-sky-500/10'
-                        : 'border-sky-100/50 bg-white dark:border-sky-500/10 dark:bg-gray-800/40'
-                    )}
-                  >
-                    <div className="mb-2 flex items-center justify-between">
-                      <Icon className={cn("h-4 w-4", isSelected ? "text-sky-600 dark:text-sky-400" : "text-sky-400 dark:text-sky-600/50")} />
-                      <span className="text-xs font-bold text-sky-950 dark:text-sky-100">
-                        {remaining(used, limit)}
-                      </span>
-                    </div>
-                    <p className="mb-2 text-xs font-semibold text-sky-900 dark:text-sky-100">
-                      {item.shortLabel}
-                    </p>
-                    <Progress used={used} limit={limit} />
-                  </div>
-                );
-              })}
+            <div aria-hidden="true" className="mt-2.5 h-1 overflow-hidden rounded-full bg-sky-100 dark:bg-sky-500/15">
+              <div className="h-full rounded-full bg-sky-600 dark:bg-sky-400" style={{ width: `${usedPercent}%` }} />
             </div>
-          </div>
 
-          <div>
-            <h4 className="mb-2.5 text-xs font-bold uppercase tracking-wider text-sky-900/40 dark:text-sky-100/40">
-              AI Tools
-            </h4>
-            <div className="space-y-1">
-              {ACTIONS.filter((item) => item.group === 'tools').map((item) => {
-                const used = summary?.usage.actions[item.action] || 0;
-                const limit = summary?.limits[item.action] || 0;
-                const left = remaining(used, limit);
-                const Icon = item.icon;
-                return (
-                  <div key={item.action} className="flex items-center gap-3 rounded-lg px-2 py-1.5 transition-colors hover:bg-sky-50/50 dark:hover:bg-sky-500/5">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-lg bg-sky-100/50 text-sky-600 dark:bg-sky-500/10 dark:text-sky-400">
-                      <Icon className="h-3.5 w-3.5" />
-                    </div>
-                    <div className="flex-1">
-                      <div className="flex items-center justify-between">
-                        <p className="text-xs font-medium text-sky-900 dark:text-sky-100">
-                          {item.label}
-                        </p>
-                        <p className="text-[10px] font-semibold text-sky-600/60 dark:text-sky-400/60">
-                          {limit === 0 ? 'Not included' : `${left} / ${limit}`}
-                        </p>
-                      </div>
-                      {limit > 0 && <Progress used={used} limit={limit} className="mt-1" />}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
+            <table className="mt-5 w-full text-sm">
+              <caption className="sr-only">Remaining AI actions by feature</caption>
+              <thead className="sr-only">
+                <tr>
+                  <th scope="col">Feature</th>
+                  <th scope="col">Remaining</th>
+                </tr>
+              </thead>
+              {ACTION_GROUPS.map(({ label, actions }, index) => (
+                <tbody key={label}>
+                  <tr className="border-b border-sky-100 text-xs font-semibold text-slate-600 dark:border-gray-800 dark:text-slate-400">
+                    <th scope="rowgroup" className="py-2 text-left font-semibold">{label}</th>
+                    <td aria-hidden="true" className="py-2 pl-3 text-right">{index === 0 && 'Remaining'}</td>
+                  </tr>
+                  {actions.map(({ action, label: actionLabel }) => {
+                    const limit = summary.limits[action];
+                    const left = remaining(summary.usage.actions[action], limit);
+                    return (
+                      <tr key={action} className="border-b border-sky-100/70 last:border-b-0 dark:border-gray-800">
+                        <th scope="row" className="py-2 text-left text-[13px] font-medium text-sky-950 dark:text-sky-100">
+                          {actionLabel}
+                          {action === selectedAction && (
+                            <span className="ml-2 text-[11px] font-normal text-sky-700 dark:text-sky-400">Active</span>
+                          )}
+                        </th>
+                        <td className="py-2 pl-3 text-right text-xs tabular-nums text-slate-600 dark:text-slate-300">
+                          {limit > 0 ? `${left} / ${limit}` : 'Not included'}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              ))}
+            </table>
           </div>
-        </div>
+        ) : (
+          <p role="status" className="px-6 py-5 text-sm text-slate-600 dark:text-slate-400">
+            {loading ? 'Loading allowance…' : 'Allowance is temporarily unavailable.'}
+          </p>
+        )}
 
-        <div className="flex items-center justify-between border-t border-sky-100/50 bg-sky-50/30 px-5 py-3 dark:border-sky-500/10 dark:bg-gray-800/20">
-          <div className="flex items-center gap-1.5 text-[11px] font-medium text-sky-600/60 dark:text-sky-400/60">
-            <Gauge className="h-3.5 w-3.5" />
-            Up to {summary?.burst.limit || 4} req / min
-          </div>
-          <Link href="/settings#ai" className="text-[11px] font-bold text-sky-600 hover:text-sky-700 dark:text-sky-400">{ownKey ? 'Manage key' : 'Use your own key'}</Link>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-t border-sky-100 px-6 py-3 dark:border-gray-800">
+          {summary && (
+            <p className="text-xs text-slate-600 dark:text-slate-400">
+              Up to {summary.burst.limit} requests per minute
+            </p>
+          )}
+          <DialogClose asChild>
+            <Link href="/settings#ai" className="ml-auto rounded-sm text-xs font-semibold text-sky-700 underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-sky-400 dark:text-sky-300">
+              {ownKey ? 'Manage key' : 'Use your own key'}
+            </Link>
+          </DialogClose>
         </div>
       </DialogContent>
     </Dialog>

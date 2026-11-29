@@ -28,6 +28,7 @@ export interface Message {
   bulkAddDisplay?: {
     homeworks: Homework[];
     classes: Class[];
+    itemType?: 'assignment' | 'test';
   };
   chunks?: string[];
   toolCall?: string;

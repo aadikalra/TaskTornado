@@ -142,3 +142,67 @@ test('a stalled recorder releases the microphone and reports failure', async () 
   assert.equal(s.counts().tracksStopped, 1);
   assert.equal(s.statuses.at(-1), 'idle');
 });
+
+test('canceling while listening releases the microphone without transcribing', async () => {
+  const s = setup();
+  await s.voice.start('', () => s.environment);
+  s.voice.cancel();
+  s.finish();
+  assert.equal(s.counts().tracksStopped, 1);
+  assert.equal(s.counts().audioClosed, 1);
+  assert.equal(s.counts().transcriptions, 0);
+  assert.equal(s.statuses.at(-1), 'idle');
+  assert.equal(s.recordings.at(-1), false);
+});
+
+test('custom empty retryMessage omits Fill details copy while keeping recording retryable', async () => {
+  let attempts = 0;
+  let tracksStopped = 0;
+  let audioClosed = 0;
+  const statuses: VoiceStatus[] = [];
+  const errors: string[] = [];
+  const recorder = {
+    state: 'inactive', mimeType: 'audio/webm',
+    ondataavailable: null as MediaRecorder['ondataavailable'],
+    onerror: null as MediaRecorder['onerror'],
+    onstop: null as MediaRecorder['onstop'],
+    start() { this.state = 'recording'; },
+    stop() { this.state = 'inactive'; },
+  };
+  const stream = { getTracks: () => [{ stop: () => { tracksStopped++; } }] } as unknown as MediaStream;
+  const audio = {
+    resume: async () => {}, close: async () => { audioClosed++; },
+    createAnalyser: () => ({}) as AnalyserNode,
+    createMediaStreamSource: () => ({ connect() {}, disconnect() {} }),
+  } as unknown as AudioContext;
+  const voice = new QuickFillVoice({
+    onText() {},
+    onStatus: status => statuses.push(status),
+    onError: error => errors.push(error),
+    onAnalyser() {},
+    retryMessage: '',
+  }, 20);
+  await voice.start('', () => ({
+    getMicrophone: async () => stream,
+    createAudioContext: () => audio,
+    createRecorder: () => recorder as unknown as MediaRecorder,
+    transcribe: async () => {
+      if (++attempts === 1) throw new Error('Too many voice recordings in a minute.');
+      return 'human brain test next Wednesday';
+    },
+  }));
+  const pending = voice.stop();
+  recorder.ondataavailable?.call(recorder as unknown as MediaRecorder, { data: new Blob(['audio'], { type: 'audio/webm' }) } as BlobEvent);
+  recorder.onstop?.call(recorder as unknown as MediaRecorder, new Event('stop'));
+  await assert.rejects(pending, (error: unknown) => {
+    assert.ok(error instanceof Error);
+    assert.equal(error.message, 'Too many voice recordings in a minute.');
+    assert.ok(!error.message.includes('Fill details'));
+    return true;
+  });
+  assert.equal(errors.at(-1), 'Too many voice recordings in a minute.');
+  assert.equal(await voice.stop(), 'human brain test next Wednesday');
+  assert.equal(tracksStopped, 1);
+  assert.equal(audioClosed, 1);
+  assert.equal(statuses.at(-1), 'idle');
+});

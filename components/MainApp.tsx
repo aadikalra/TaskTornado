@@ -34,7 +34,7 @@ export const MainApp = () => {
   const { homeworks, loading: homeworkLoading } = useHomeworkContext();
   const { deleteTest, loading: testsLoading } = useTestContext();
   const { user, isGuardian, isEligible } = useAuth();
-  const { loading: classesLoading } = useClassContext();
+  const { classes, loading: classesLoading, error: classesError } = useClassContext();
 
   const [showOnboarding, setShowOnboarding] = React.useState(false);
   const [runSpotlightTour, setRunSpotlightTour] = React.useState(false);
@@ -49,14 +49,12 @@ export const MainApp = () => {
       return;
     }
 
-    const onboardingCookie = `hasSeenOnboarding_${user.id}`;
-
-    // If the account has not completed or has reset setup onboarding,
-    // show the setup wizard.
-    if (!getCookie(onboardingCookie)) {
+    const onboardingStatus = getCookie(`hasSeenOnboarding_${user.id}`);
+    if (onboardingStatus === 'requested' ||
+        (!onboardingStatus && !classesError && classes.length === 0)) {
       setShowOnboarding(true);
     }
-  }, [classesLoading, isEligible, isGuardian, user]);
+  }, [classes.length, classesError, classesLoading, isEligible, isGuardian, user]);
 
   const onboardingCookie = user
     ? `hasSeenOnboarding_${user.id}`

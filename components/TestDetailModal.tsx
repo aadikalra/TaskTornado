@@ -9,6 +9,7 @@ import { Test, Class } from '@/context/ClassContext';
 import { getDueDateLabel, parseCalendarDate } from '@/lib/dateUtils';
 import Link from 'next/link';
 import { LinkCard } from './LinkCard';
+import { normalizeStudyMaterialUrl, parseSingleStudyMaterial } from '@/lib/utils/study-materials';
 
 interface TestDetailModalProps {
     test: Test | null;
@@ -151,10 +152,11 @@ export const TestDetailModal = ({
                                     <p className="text-[10px] font-semibold text-sky-600/30 dark:text-sky-400/30 uppercase tracking-widest mb-2 px-1">Study Materials</p>
                                     <div className="flex flex-wrap gap-2">
                                         {(test.studyMaterials as any[]).map((material, idx) => {
-                                            const url = typeof material === 'string' ? material : material.url;
-                                            const title = typeof material === 'string' ? `Material ${idx + 1}` : (material.title || `Material ${idx + 1}`);
+                                            const parsed = parseSingleStudyMaterial(material);
+                                            if (!parsed) return null;
+                                            const url = normalizeStudyMaterialUrl(parsed.url);
                                             return (
-                                                <LinkCard key={idx} url={url} title={title} className="bg-white/60 dark:bg-gray-800/40 border-sky-100 dark:border-gray-700" />
+                                                <LinkCard key={idx} url={url} title={parsed.title} className="bg-white/60 dark:bg-gray-800/40 border-sky-100 dark:border-gray-700" />
                                             );
                                         })}
                                     </div>

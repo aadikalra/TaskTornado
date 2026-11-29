@@ -112,7 +112,7 @@ type Priority = 'low' | 'medium' | 'high';
 
 export const MainAppContent = () => {
   const { user, full_name } = useAuth();
-  const { success, error: toastError, warning, info } = useToast();
+  const { success, error: toastError, addToast, info } = useToast();
   const { handlePlanLimitError } = useUpgrade();
   const { data: gamificationData, addXP } = useGamification();
   const { getContainerClass } = useWideLayout();
@@ -125,7 +125,6 @@ export const MainAppContent = () => {
     showAddClass, setShowAddClass,
     showAddHomework, setShowAddHomework,
     showAddTest, setShowAddTest,
-    classIdForAddTest, setClassIdForAddTest,
     selectedTest, setSelectedTest,
     isTestDetailModalOpen, setIsTestDetailModalOpen,
     classToDelete, setClassToDelete,
@@ -301,7 +300,7 @@ export const MainAppContent = () => {
         const hw = overdue[0] || dueToday[0] || dueTomorrow[0] || dueLater[0];
         const due = new Date(hw.dueDate);
         const phrase = overdue.length ? 'overdue' : dueToday.length ? 'due today' : dueTomorrow.length ? 'due tomorrow' : `due on ${due.toLocaleDateString()}`;
-        warning(`${hw.title} is ${phrase}!`, `Due on ${due.toLocaleDateString()}`);
+        addToast({ type: 'reminder', title: hw.title, message: phrase.charAt(0).toUpperCase() + phrase.slice(1) });
       } else {
         const parts: string[] = [];
         if (overdue.length) parts.push(`${overdue.length} overdue`);
@@ -312,10 +311,11 @@ export const MainAppContent = () => {
         const classCount = new Set(
           [...overdue, ...dueToday, ...dueTomorrow, ...dueLater].map((hw: Homework) => hw.classId)
         ).size;
-        warning(
-          `${total} assignments need your attention`,
-          `${parts.join(' · ')} across ${classCount} ${classCount === 1 ? 'class' : 'classes'}`
-        );
+        addToast({
+          type: 'reminder',
+          title: `${total} upcoming or overdue assignments`,
+          message: `${parts.join(' · ')} across ${classCount} ${classCount === 1 ? 'class' : 'classes'}`,
+        });
       }
 
       // Mark that we've shown initial notifications
@@ -323,7 +323,7 @@ export const MainAppContent = () => {
     }, 1500);
 
     return () => clearTimeout(delayTimer);
-  }, [loading, homeworks.length, classes, hasShownInitialNotifications, warning]); // Only run once on initial load
+  }, [loading, homeworks.length, classes, hasShownInitialNotifications, addToast]); // Only run once on initial load
 
   // Show success toast when completing homework
   const handleHomeworkToggle = useCallback(async (homeworkId: string) => {
@@ -340,7 +340,7 @@ export const MainAppContent = () => {
       const className = classes.find((cls: Class) => cls.id === homework.classId)?.name || 'Unknown Class';
 
       success(
-        `✅ ${homework.title} completed!`,
+        `${homework.title} completed!`,
         `Great job on your ${className} assignment!`
       );
     }
@@ -1127,6 +1127,7 @@ export const MainAppContent = () => {
                             ? 'border-amber-400/30 bg-amber-500/10 text-amber-700 dark:text-amber-300'
                             : 'border-red-400/30 bg-red-500/10 text-red-700 dark:text-red-300';
                     const gradeGoal = cls.target_grade || classGradeGoals[cls.id] || null;
+                    const classAccent = getHeaderColor(index);
 
                     return (
                       <DashboardFloat
@@ -1134,6 +1135,7 @@ export const MainAppContent = () => {
                         delayMs={420 + index * 75}
                         tilt={(index % 3 - 1) * 0.8}
                         kind="card"
+                        style={{ '--class-card-accent': classAccent } as React.CSSProperties}
                         className={`w-[86vw] max-w-[360px] shrink-0 snap-start sm:w-auto sm:max-w-none sm:shrink rounded-[22px] sm:rounded-[28px] ${isEmptyClass ? 'p-3 sm:p-4' : 'p-3 sm:p-5'} shadow-2xs hover:shadow-md hover:shadow-sky-500/[0.04] transition-all duration-500 border bg-[#f5f9fc] dark:bg-sky-500/[0.03] ${showFrowny && hasOverdueHomework
                           ? 'border-red-300 dark:border-red-500/40 shadow-red-100 dark:shadow-red-900/20 shadow-xs'
                           : 'border-sky-100 dark:border-sky-500/10'
@@ -1143,8 +1145,8 @@ export const MainAppContent = () => {
                         <div
                           className={`group/header p-3 sm:p-3.5 ${isEmptyClass ? 'mb-0' : 'mb-2.5 sm:mb-3'} rounded-[18px] sm:rounded-[20px] transition-colors duration-500 border`}
                           style={{
-                            backgroundColor: isDark ? `${getHeaderColor(index)}1F` : `${getClassColor(index)}40`,
-                            borderColor: isDark ? `${getHeaderColor(index)}40` : 'transparent'
+                            backgroundColor: isDark ? `${classAccent}1F` : `${getClassColor(index)}40`,
+                            borderColor: isDark ? `${classAccent}40` : 'transparent'
                           }}
                         >
                           <div className="flex justify-between items-start">
@@ -1153,14 +1155,14 @@ export const MainAppContent = () => {
                                 <ClassIconRenderer
                                   iconName={cls.icon}
                                   className="w-6 h-6"
-                                  style={{ color: getHeaderColor(index) }}
+                                  style={{ color: classAccent }}
                                 />
                               </div>
 
                               <div className="flex-1 min-w-0 flex items-center gap-1">
                                 <h3
                                   className="text-sm sm:text-base font-bold truncate tracking-tight uppercase"
-                                  style={{ color: getHeaderColor(index) }}
+                                  style={{ color: classAccent }}
                                 >
                                   {cls.name}
                                 </h3>
@@ -1290,34 +1292,6 @@ export const MainAppContent = () => {
                               )}
                             </div>
                           )}
-
-
-
-                          {/* Quick actions for empty classes */}
-                          {isEmptyClass && (
-                            <div className="flex items-center justify-between gap-2 pt-2.5 px-1">
-                              <button
-                                type="button"
-                                onClick={() => setShowAddHomework(true)}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl bg-white/75 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/10 border border-sky-100 dark:border-sky-500/15 text-[11px] font-semibold text-sky-700 dark:text-sky-300 transition-colors cursor-pointer"
-                              >
-                                <HugeIcon name="PlusSign" size={12} className="w-3 h-3" />
-                                Add homework
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setClassIdForAddTest(cls.id);
-                                  setShowAddTest(true);
-                                }}
-                                className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 px-2.5 rounded-xl bg-white/75 dark:bg-white/[0.05] hover:bg-white dark:hover:bg-white/10 border border-sky-100 dark:border-sky-500/15 text-[11px] font-semibold text-sky-700 dark:text-sky-300 transition-colors cursor-pointer"
-                              >
-                                <HugeIcon name="PlusSign" size={12} className="w-3 h-3" />
-                                Add test
-                              </button>
-                            </div>
-                          )}
-
                           {/* Show archived homework option when no active homework but has archived */}
                           {!hasHomework && hasArchivedHomework && !isShowingArchived && (
                             <div className="text-center py-2">

@@ -1,7 +1,7 @@
 'use client';
 
 import { useParams, useRouter } from 'next/navigation';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useClassContext } from '@/context/ClassContext';
 import { useTestContext, TestType, TestStatus, StudyMaterial } from '@/context/TestContext';
 import { useToast } from '@/context/ToastContext';
@@ -27,6 +27,7 @@ import { TestTimePicker } from '@/components/TestTimePicker';
 import { iconMap } from '@/lib/icon-map';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
+import { normalizeStudyMaterialUrl, parseStudyMaterials } from '@/lib/utils/study-materials';
 
 
 
@@ -54,6 +55,7 @@ export default function EditTestPage() {
   const [loading, setLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [openCalendar, setOpenCalendar] = useState(false);
+  const initializedId = useRef<string | null>(null);
 
   // Auto-calculate grade when score or maxScore changes
   useEffect(() => {
@@ -76,14 +78,15 @@ export default function EditTestPage() {
   useEffect(() => {
     if (testsLoading) return;
     const test = tests.find(t => t.id === id);
-    if (test) {
+    if (test && initializedId.current !== id) {
+      initializedId.current = id;
       setTitle(test.title);
       setClassId(test.classId);
       setTestDate(parseCalendarDate(test.testDate));
       setTestTime(test.testTime || '');
       setTestType(test.testType || 'Quiz');
       setDescription(test.description || '');
-      setStudyMaterials(test.studyMaterials || []);
+      setStudyMaterials(parseStudyMaterials(test.studyMaterials || []));
       setStatus((test.status as TestStatus) || 'upcoming');
       setScore(test.score ?? null);
       setMaxScore(test.maxScore ?? 100);
@@ -107,7 +110,10 @@ export default function EditTestPage() {
         testTime: testTime || null,
         testType: testType as TestType,
         description: description || null,
-        studyMaterials: studyMaterials.map(m => typeof m === 'string' ? m : m.url),
+        studyMaterials: parseStudyMaterials(studyMaterials).map((material) => ({
+          url: normalizeStudyMaterialUrl(material.url),
+          ...(material.title ? { title: material.title } : {}),
+        })),
         status: status as TestStatus,
         score: score,
         maxScore: maxScore,
@@ -133,13 +139,13 @@ export default function EditTestPage() {
   };
 
   const updateStudyMaterial = (index: number, field: 'url' | 'title', value: string) => {
-    const updatedMaterials = [...studyMaterials];
-    if (typeof updatedMaterials[index] === 'string') {
-      updatedMaterials[index] = { url: value as string };
-    } else {
-      updatedMaterials[index] = { ...updatedMaterials[index] as any, [field]: value };
-    }
-    setStudyMaterials(updatedMaterials);
+    setStudyMaterials((prev) =>
+      prev.map((item, i) => {
+        if (i !== index) return item;
+        const base = typeof item === 'string' ? { url: item, title: '' } : { ...item };
+        return { ...base, [field]: value };
+      })
+    );
   };
 
   const removeStudyMaterial = (index: number) => {
@@ -498,14 +504,15 @@ export default function EditTestPage() {
                           placeholder="URL"
                           value={typeof material === 'object' ? material.url : material}
                           onChange={(e) => updateStudyMaterial(index, 'url', e.target.value)}
-                          type="url"
+                          type="text"
                           className="h-9 bg-white dark:bg-gray-900 border-sky-200 dark:border-gray-700 text-sky-900 dark:text-white placeholder-sky-400 dark:placeholder-sky-500 rounded-xl text-sm focus:ring-2 focus:ring-sky-500 focus:border-sky-500"
                         />
                       </div>
                       <button
                         type="button"
+                        aria-label="Remove study material"
                         onClick={() => removeStudyMaterial(index)}
-                        className="shrink-0 w-8 h-8 flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg opacity-0 group-hover:opacity-100 transition-all"
+                        className="shrink-0 w-8 h-8 flex items-center justify-center text-red-400 hover:text-red-600 hover:bg-red-50 dark:hover:bg-red-900/20 rounded-lg opacity-100 sm:opacity-0 sm:group-hover:opacity-100 transition-all"
                       >
                         <X className="h-3.5 w-3.5" />
                       </button>

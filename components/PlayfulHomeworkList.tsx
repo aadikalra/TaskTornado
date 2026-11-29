@@ -341,17 +341,18 @@ export const PlayfulHomeworkList = forwardRef<PlayfulHomeworkListRef, PlayfulHom
                   className={cn(
                     item.completed
                       ? checkboxColor
-                      : 'border-2 border-sky-200 dark:border-sky-800/40 bg-white dark:bg-white/5 hover:bg-sky-50 dark:hover:bg-sky-500/10'
+                      : 'border-2 border-sky-200 bg-white hover:bg-sky-50',
+                    item.completed && item.classColor &&
+                      'data-[state=checked]:bg-[var(--homework-checkbox-color)] focus-visible:ring-[color:var(--homework-checkbox-color)] focus-visible:ring-offset-white',
+                    'dark:[--checkbox-accent:var(--class-card-accent,var(--color-sky-400))]',
+                    'dark:border dark:border-[color:color-mix(in_srgb,var(--checkbox-accent)_45%,transparent)] dark:bg-[color-mix(in_srgb,var(--checkbox-accent)_5%,transparent)]',
+                    'dark:hover:border-[color:var(--checkbox-accent)]',
+                    'dark:data-[state=checked]:border-[color:color-mix(in_srgb,var(--checkbox-accent)_70%,transparent)] dark:data-[state=checked]:bg-[color-mix(in_srgb,var(--checkbox-accent)_16%,transparent)]',
+                    'dark:[&>svg]:text-[color:var(--checkbox-accent)] dark:focus-visible:ring-[color:var(--checkbox-accent)] dark:focus-visible:ring-offset-gray-950'
                   )}
                   style={
                     item.completed && item.classColor
-                      ? {
-                        backgroundColor: item.classColor,
-                        // @ts-ignore — custom CSS variable, must be kebab-case
-                        '--tw-ring-color': item.classColor,
-                        // @ts-ignore
-                        '--tw-ring-offset-color': '#fff',
-                      }
+                      ? { '--homework-checkbox-color': item.classColor } as React.CSSProperties
                       : undefined
                   }
                 />
@@ -528,7 +529,28 @@ export const PlayfulHomeworkList = forwardRef<PlayfulHomeworkListRef, PlayfulHom
                     </div>
                   )}
                 </div>
-
+                <svg
+                  aria-hidden="true"
+                  className="pointer-events-none absolute top-0 left-0 z-10 h-5 w-full overflow-visible"
+                  viewBox="0 0 300 32"
+                  preserveAspectRatio="none"
+                >
+                  <path
+                    d="M 0 16 s 79.8 -10.45 98.1 -10.43 c 22.2 0.02 -47.82 13.11 -33.39 20.26 c 12.61 6.23 124.18 -25.74 133.31 -15.90 c 7.52 7.71 -26.8 18.42 4.61 20.29 c 24.55 1.78 42.37 -18.73 86.37 -18.73"
+                    pathLength={1}
+                    strokeDasharray="1 1"
+                    strokeDashoffset={item.completed ? 0 : 1}
+                    stroke={`var(--class-card-accent, ${item.classColor || 'var(--color-sky-500)'})`}
+                    strokeWidth={2}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    fill="none"
+                    className={cn(
+                      'motion-safe:transition-[stroke-dashoffset,visibility] motion-safe:duration-1000 motion-safe:ease-in-out',
+                      !item.completed && 'invisible',
+                    )}
+                  />
+                </svg>
               </div>
             </div>
             {item.onSubtasksChange && Boolean(item.subtasks?.length) && !isSelectionMode && <div className="ml-7 mt-0.5">

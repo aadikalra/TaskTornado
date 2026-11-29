@@ -1,12 +1,13 @@
 'use client';
 
-import { Brain, Check, Maximize2, BookOpen, CalendarDays, Sparkles, Compass, GraduationCap } from 'lucide-react';
+import { Brain, Check, Maximize2, BookOpen, CalendarDays, Compass, GraduationCap } from 'lucide-react';
 import { Switch } from '@/components/animate-ui/components/base/switch';
 import { useState } from 'react';
 import { useOnboardingTour } from '@/components/OnboardingTour';
 import { useAuth } from '@/context/AuthContext';
-
-type AIPersonality = 'default' | 'professional' | 'friendly' | 'candid' | 'quirky' | 'efficient' | 'nerdy' | 'cynical';
+import { setCookie } from '@/context/MainAppContext';
+import { AI_PERSONALITIES, getAIPersonality, type AIPersonality } from '@/lib/ai/personality';
+import { AuroraAppearanceSettings } from './AuroraAppearanceSettings';
 
 interface PreferencesSectionProps {
   aiPersonality: AIPersonality;
@@ -17,8 +18,6 @@ interface PreferencesSectionProps {
   onToggleCalendarWidget: (checked: boolean) => void;
   showTestsInClassCards: boolean;
   onToggleTestsInClassCards: (checked: boolean) => void;
-  advancedAIMode: boolean;
-  onToggleAdvancedAIMode: (checked: boolean) => void;
 }
 
 export default function PreferencesSection({
@@ -29,21 +28,15 @@ export default function PreferencesSection({
   showCalendarWidget,
   onToggleCalendarWidget,
   showTestsInClassCards,
-  onToggleTestsInClassCards,
-  advancedAIMode,
-  onToggleAdvancedAIMode
+  onToggleTestsInClassCards
 }: PreferencesSectionProps) {
   const { resetTour } = useOnboardingTour();
   const { user } = useAuth() || {};
 
-  const handleResetClassSetup = () => {
-    if (typeof window !== 'undefined') {
-      if (user?.id) {
-        document.cookie = `hasSeenOnboarding_${user.id}=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;`;
-      }
-      document.cookie = 'hasSeenOnboarding=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;';
-      window.location.href = '/dashboard';
-    }
+  const handleRunClassSetup = () => {
+    if (!user?.id) return;
+    setCookie(`hasSeenOnboarding_${user.id}`, 'requested');
+    window.location.href = '/dashboard';
   };
 
   return (
@@ -80,24 +73,6 @@ export default function PreferencesSection({
       </div>
 
       <div className="flex items-center justify-between px-1 py-3.5 rounded-xl transition-colors hover:bg-sky-500/[0.03]">
-        <div className="flex items-center gap-3">
-          <Sparkles className="h-[18px] w-[18px] text-purple-500/50" />
-          <div className="flex flex-col">
-            <span className="text-[14px] font-medium text-sky-900 dark:text-sky-100">
-              Advanced AI Mode (codename Nova)
-            </span>
-            <span className="text-[11px] text-sky-600/40 dark:text-sky-400/40">
-              Enhanced AI capabilities
-            </span>
-          </div>
-        </div>
-        <Switch
-          checked={advancedAIMode}
-          onCheckedChange={onToggleAdvancedAIMode}
-        />
-      </div>
-
-      <div className="flex items-center justify-between px-1 py-3.5 rounded-xl transition-colors hover:bg-sky-500/[0.03]">
         <div className="flex items-center gap-3 flex-1">
           <Brain className="h-[18px] w-[18px] text-sky-500/50" />
           <span className="text-[14px] font-medium text-sky-900 dark:text-sky-100">
@@ -109,6 +84,8 @@ export default function PreferencesSection({
           onValueChange={onPersonalityChange}
         />
       </div>
+
+      <AuroraAppearanceSettings />
 
       <div className="flex items-center justify-between px-1 py-3.5 rounded-xl transition-colors hover:bg-sky-500/[0.03]">
         <div className="flex items-center gap-3">
@@ -124,7 +101,7 @@ export default function PreferencesSection({
         </div>
         <button
           type="button"
-          onClick={handleResetClassSetup}
+          onClick={handleRunClassSetup}
           className="px-3.5 py-1.5 text-xs font-semibold rounded-xl bg-sky-50 dark:bg-sky-950/50 text-sky-600 dark:text-sky-400 hover:bg-sky-100 dark:hover:bg-sky-900/50 transition-colors border border-sky-200/60 dark:border-sky-800/40 shadow-2xs"
         >
           Run Setup Wizard
@@ -166,28 +143,18 @@ interface CustomPersonalitySelectProps {
 const CustomPersonalitySelect = ({ value, onValueChange }: CustomPersonalitySelectProps) => {
   const [isOpen, setIsOpen] = useState(false);
 
-  const personalities: { value: AIPersonality; name: string; description: string }[] = [
-    { value: 'default', name: 'Default', description: 'Balanced style and tone' },
-    { value: 'professional', name: 'Professional', description: 'Polished and precise' },
-    { value: 'friendly', name: 'Friendly', description: 'Warm and chatty' },
-    { value: 'candid', name: 'Candid', description: 'Direct and encouraging' },
-    { value: 'quirky', name: 'Quirky', description: 'Playful and imaginative' },
-    { value: 'efficient', name: 'Efficient', description: 'Concise and plain' },
-    { value: 'nerdy', name: 'Nerdy', description: 'Exploratory and enthusiastic' },
-    { value: 'cynical', name: 'Cynical', description: 'Critical and sarcastic' },
-  ];
-
-  const selectedPersonality = personalities.find(p => p.value === value);
+  const selectedPersonality = getAIPersonality(value);
 
   return (
     <div className="relative">
       <button
         type="button"
+        aria-expanded={isOpen}
         onClick={() => setIsOpen(!isOpen)}
         className="w-[180px] h-10 px-3 py-2 text-sm bg-white/60 dark:bg-gray-900/40 border border-sky-100 dark:border-gray-700 rounded-xl shadow-sm hover:bg-sky-500/[0.03] focus:outline-none focus:ring-2 focus:ring-sky-400/30 flex items-center justify-between transition-colors"
       >
         <span className="text-sky-900 dark:text-white font-medium">
-          {selectedPersonality?.name || 'Select personality'}
+          {selectedPersonality.label}
         </span>
         <svg
           className={`w-4 h-4 text-sky-400/50 transition-transform ${isOpen ? 'rotate-180' : ''}`}
@@ -202,7 +169,7 @@ const CustomPersonalitySelect = ({ value, onValueChange }: CustomPersonalitySele
       {isOpen && (
         <div className="absolute z-50 w-full mt-1 bg-white/95 dark:bg-gray-900/95 backdrop-blur-xl border border-sky-100 dark:border-gray-700 rounded-xl shadow-lg shadow-sky-500/5 max-h-60 overflow-auto">
           <div className="py-1">
-            {personalities.map((personality) => (
+            {AI_PERSONALITIES.map((personality) => (
               <button
                 key={personality.value}
                 type="button"
@@ -214,7 +181,7 @@ const CustomPersonalitySelect = ({ value, onValueChange }: CustomPersonalitySele
               >
                 <div className="flex items-center gap-2">
                   <span className="font-medium text-sky-900 dark:text-white text-sm">
-                    {personality.name}
+                    {personality.label}
                   </span>
                   {value === personality.value && (
                     <Check className="w-4 h-4 text-sky-500" />

@@ -3,6 +3,7 @@ import { getGoogleClassroomCourses, getAllGoogleClassroomCourseWork } from './se
 import { Database } from '@/types/database.types';
 import { transformGoogleClassroomData } from './google-classroom-transformer';
 import { Class, Homework, Test, Priority, HomeworkLink, TestType, TestStatus, HugeIconName } from '@/context/ClassContext';
+import { parseStudyMaterials } from '@/lib/utils/study-materials';
 
 function transformSupabaseData(
     classesData: any[],
@@ -41,7 +42,7 @@ function transformSupabaseData(
         testTime: test.test_time,
         testType: test.test_type as TestType,
         maxScore: test.max_score,
-        studyMaterials: test.study_materials || [],
+        studyMaterials: parseStudyMaterials(test.study_materials),
         weight: test.weight,
         location: test.location,
         duration: test.duration,

@@ -10,6 +10,11 @@ import { supabase } from '@/lib/supabase/client';
 import { Database } from '@/types/database.types';
 import { getPlanTier, TIER_LIMITS } from '@/lib/planTier';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/dateUtils';
+import {
+  normalizeStudyMaterialUrl,
+  parseStudyMaterials,
+  serializeStudyMaterials,
+} from '@/lib/utils/study-materials';
 
 export type Priority = 'low' | 'medium' | 'high';
 
@@ -103,12 +108,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
         testTime: test.test_time,
         testType: test.test_type as TestType,
         maxScore: test.max_score,
-        studyMaterials: (test.study_materials || []).map((m: any) => {
-          if (typeof m === 'string' && m.startsWith('{')) {
-            try { return JSON.parse(m); } catch (e) { return m; }
-          }
-          return m;
-        }),
+        studyMaterials: parseStudyMaterials(test.study_materials),
         weight: test.weight,
         location: test.location,
         duration: test.duration,
@@ -152,6 +152,10 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
         throw new Error(`PLAN_LIMIT:The free plan includes up to ${limits.activeTests} active tests.`);
       }
     }
+    const normalizedMaterials = parseStudyMaterials(options.studyMaterials).map((material) => ({
+      url: normalizeStudyMaterialUrl(material.url),
+      ...(material.title ? { title: material.title } : {}),
+    }));
     const tempId = `temp-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`;
     const optimisticTest: Test = {
       id: tempId,
@@ -163,7 +167,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
       testTime: options.testTime ? options.testTime.toISOString().split('T')[1].split('.')[0] : null,
       testType,
       maxScore: null,
-      studyMaterials: options.studyMaterials || [],
+      studyMaterials: normalizedMaterials,
       weight: options.weight || null,
       location: options.location || null,
       duration: options.duration || null,
@@ -189,7 +193,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
         priority: options.priority || 'medium',
         class_id: classId,
         user_id: user.id,
-        study_materials: (options.studyMaterials || []).map((m: any) => typeof m === 'string' ? m : JSON.stringify(m)) as string[],
+        study_materials: serializeStudyMaterials(normalizedMaterials),
         notes: options.notes
       };
       const createdTest = await db.createTest(testData);
@@ -203,12 +207,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
         testType: createdTest.test_type as TestType,
         maxScore: createdTest.max_score,
         priority: (createdTest.priority as Priority) || 'medium',
-        studyMaterials: (createdTest.study_materials || []).map((m: any) => {
-          if (typeof m === 'string' && m.startsWith('{')) {
-            try { return JSON.parse(m); } catch (e) { return m; }
-          }
-          return m;
-        }),
+        studyMaterials: parseStudyMaterials(createdTest.study_materials),
         created_at: createdTest.created_at,
         status: (createdTest.status as TestStatus) || 'upcoming',
       }]);
@@ -222,6 +221,12 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
     if (!user) throw new Error('User not authenticated');
     try {
       const updateData = { ...updates };
+      if (updateData.studyMaterials !== undefined) {
+        updateData.studyMaterials = parseStudyMaterials(updateData.studyMaterials).map((material) => ({
+          url: normalizeStudyMaterialUrl(material.url),
+          ...(material.title ? { title: material.title } : {}),
+        }));
+      }
       const statusMapping: Record<string, 'upcoming' | 'taken'> = {
         'not_started': 'upcoming', 'in_progress': 'upcoming', 'completed': 'taken', 'postponed': 'upcoming', 'cancelled': 'upcoming'
       };
@@ -241,7 +246,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
         score: updateData.score,
         max_score: updateData.maxScore,
         grade: updateData.grade,
-        study_materials: updateData.studyMaterials ? updateData.studyMaterials.map(m => typeof m === 'string' ? m : JSON.stringify(m)) : undefined,
+        study_materials: updateData.studyMaterials !== undefined ? serializeStudyMaterials(updateData.studyMaterials) : undefined,
         notes: updateData.notes,
         updated_at: new Date().toISOString()
       };

@@ -120,6 +120,11 @@ export default function ReboundNavbar() {
     const currentRole = ROLES.find(r => r.key === activeRole)!;
     const otherRoles = ROLES.filter(r => r.key !== activeRole);
     const isLandingPage = ['/', '/guardians', '/teachers'].includes(pathname);
+    const isLoginPage = pathname === '/login';
+    const isSignupPage = pathname === '/signup';
+    const authHighlight = 'text-[#275085] bg-white/90 border border-white/50 shadow-[0_2px_8px_rgba(0,0,0,0.1),inset_0_1px_1px_rgba(255,255,255,0.3)] hover:bg-white active:scale-95';
+    const authIdle = 'text-white hover:text-white';
+    const mobileAuthIdle = 'text-white/85 hover:text-white hover:bg-white/10 active:scale-95';
 
     /* ──────────────────────────────────────────
        Shared: Role switcher block (desktop+tablet)
@@ -322,10 +327,10 @@ export default function ReboundNavbar() {
                         DESKTOP Auth Buttons (lg+)
                        ════════════════════════════════════════════ */}
                     <div className="hidden lg:flex items-center p-1 bg-[#275085]/90 backdrop-blur-md rounded-full shadow-[0_4px_24px_rgba(39,80,133,0.3)] border border-[#275085]/30 pointer-events-auto">
-                        <button onClick={() => router.push('/login')} className="px-5 py-2 text-sm font-semibold text-white hover:text-white transition-colors rounded-full">
+                        <button onClick={() => router.push('/login')} aria-current={isLoginPage ? 'page' : undefined} className={`px-5 py-2 text-sm font-semibold rounded-full transition-all ${isLoginPage ? authHighlight : authIdle}`}>
                             Log in
                         </button>
-                        <button onClick={() => router.push('/signup')} className="relative px-5 py-2 text-sm font-semibold text-[#275085] bg-white/90 rounded-full border border-white/50 shadow-[0_2px_8px_rgba(0,0,0,0.1),inset_0_1px_1px_rgba(255,255,255,0.3)] hover:bg-white transition-all active:scale-95">
+                        <button onClick={() => router.push('/signup')} aria-current={isSignupPage ? 'page' : undefined} className={`relative px-5 py-2 text-sm font-semibold rounded-full transition-all ${isLoginPage ? authIdle : authHighlight}`}>
                             <span className="relative z-10">Sign up</span>
                         </button>
                     </div>
@@ -334,10 +339,10 @@ export default function ReboundNavbar() {
                         TABLET Auth Buttons (md–lg) — compact
                        ════════════════════════════════════════════ */}
                     <div className="hidden md:flex lg:hidden items-center p-1 bg-[#275085]/90 backdrop-blur-md rounded-full shadow-[0_4px_24px_rgba(39,80,133,0.3)] border border-[#275085]/30 pointer-events-auto">
-                        <button onClick={() => router.push('/login')} className="px-3.5 py-1.5 text-[13px] font-semibold text-white hover:text-white transition-colors rounded-full">
+                        <button onClick={() => router.push('/login')} aria-current={isLoginPage ? 'page' : undefined} className={`px-3.5 py-1.5 text-[13px] font-semibold rounded-full transition-all ${isLoginPage ? authHighlight : authIdle}`}>
                             Log in
                         </button>
-                        <button onClick={() => router.push('/signup')} className="relative px-3.5 py-1.5 text-[13px] font-semibold text-[#275085] bg-white/90 rounded-full border border-white/50 shadow-[0_2px_8px_rgba(0,0,0,0.1),inset_0_1px_1px_rgba(255,255,255,0.3)] hover:bg-white transition-all active:scale-95">
+                        <button onClick={() => router.push('/signup')} aria-current={isSignupPage ? 'page' : undefined} className={`relative px-3.5 py-1.5 text-[13px] font-semibold rounded-full transition-all ${isLoginPage ? authIdle : authHighlight}`}>
                             <span className="relative z-10">Sign up</span>
                         </button>
                     </div>
@@ -422,14 +427,16 @@ export default function ReboundNavbar() {
                             <button
                                 type="button"
                                 onClick={() => handleNavClick('/login')}
-                                className="flex-1 py-3 text-[14px] font-bold text-white/85 hover:text-white rounded-full hover:bg-white/10 transition-all active:scale-95"
+                                aria-current={isLoginPage ? 'page' : undefined}
+                                className={`flex-1 py-3 text-[14px] font-bold rounded-full transition-all ${isLoginPage ? authHighlight : mobileAuthIdle}`}
                             >
                                 Log in
                             </button>
                             <button
                                 type="button"
                                 onClick={() => handleNavClick('/signup')}
-                                className="flex-1 py-3 text-[14px] font-bold text-[#275085] bg-white/90 rounded-full border border-white/50 shadow-[0_2px_8px_rgba(0,0,0,0.1)] hover:bg-white transition-all active:scale-95"
+                                aria-current={isSignupPage ? 'page' : undefined}
+                                className={`flex-1 py-3 text-[14px] font-bold rounded-full transition-all ${isLoginPage ? mobileAuthIdle : authHighlight}`}
                             >
                                 Sign up
                             </button>

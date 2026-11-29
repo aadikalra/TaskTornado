@@ -56,7 +56,7 @@ export default function AppNavbar() {
     const router = useRouter();
     const pathname = usePathname();
     const { user, signOut, full_name } = useAuth() || {};
-    const { openSearch } = useSearch();
+    const { openSearch, isOpen: isSearchOpen } = useSearch();
     const { isAIAssistantOpen, setAIAssistantOpen, isAISidebarMode } = useAI();
 
     // Track if we're on desktop (md+) for sidebar margin
@@ -166,6 +166,36 @@ export default function AppNavbar() {
         return pathname === href;
     };
 
+    const quickActionClass = 'grid size-7 place-items-center rounded-full text-white/80 transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white aria-expanded:bg-white/90 aria-expanded:text-[#275085] lg:size-8';
+
+    const renderQuickActions = (showTour: boolean) => (
+        <div className="ml-1.5 flex items-center gap-0.5 rounded-full bg-black/10 p-0.5">
+            <button
+                type="button"
+                data-tour={showTour ? 'aurora' : undefined}
+                onClick={() => setAIAssistantOpen(!isAIAssistantOpen)}
+                className={quickActionClass}
+                aria-label="Aurora AI"
+                aria-expanded={isAIAssistantOpen}
+                title="Aurora AI"
+            >
+                <HugeIcon name="MessageCircle" size={16} />
+            </button>
+            <button
+                type="button"
+                data-tour={showTour ? 'search' : undefined}
+                onClick={openSearch}
+                className={quickActionClass}
+                aria-label="Search"
+                aria-haspopup="dialog"
+                aria-expanded={isSearchOpen}
+                title="Search (⌘K)"
+            >
+                <HugeIcon name="Search01" size={16} />
+            </button>
+        </div>
+    );
+
     // User initials
     const initials = (() => {
         const names = full_name?.trim().split(/\s+/);
@@ -227,28 +257,7 @@ export default function AppNavbar() {
                             </button>
                         ))}
 
-                        {/* Divider */}
-                        <div className="w-px h-5 bg-white/20 mx-1" />
-
-                        {/* Aurora */}
-                        <button
-                            data-tour="aurora"
-                            onClick={() => setAIAssistantOpen(!isAIAssistantOpen)}
-                            className={`relative px-3 py-2 rounded-full transition-colors ${isAIAssistantOpen ? 'text-amber-300' : 'text-white/70 hover:text-white'}`}
-                            title="Aurora AI"
-                        >
-                            <HugeIcon name="AiMagic" size={16} className="w-4 h-4" />
-                        </button>
-
-                        {/* Search */}
-                        <button
-                            data-tour="search"
-                            onClick={openSearch}
-                            className="relative px-3 py-2 text-white/70 hover:text-white transition-colors rounded-full"
-                            title="Search (⌘K)"
-                        >
-                            <HugeIcon name="Search01" size={16} className="w-4 h-4" />
-                        </button>
+                        {renderQuickActions(true)}
                     </div>
 
                     {/* ════════════════════════════════════════════
@@ -277,71 +286,55 @@ export default function AppNavbar() {
                         ))}
 
                         {/* More dropdown for overflow nav items */}
-                        <div ref={tabletMoreRef} className="relative">
-                            <button
-                                onClick={() => setTabletMoreOpen(prev => !prev)}
-                                className={`relative px-2.5 py-1.5 rounded-full transition-all duration-300 ${tabletMoreOpen ? 'bg-white/15 text-white' : 'text-white/70 hover:text-white'}`}
-                                aria-label="More pages"
-                            >
-                                <MoreHorizontal className="w-4 h-4" />
-                            </button>
+                        {TABLET_NAV_OVERFLOW.length > 0 && (
+                            <div ref={tabletMoreRef} className="relative">
+                                <button
+                                    onClick={() => setTabletMoreOpen(prev => !prev)}
+                                    className={`relative px-2.5 py-1.5 rounded-full transition-all duration-300 ${tabletMoreOpen ? 'bg-white/15 text-white' : 'text-white/70 hover:text-white'}`}
+                                    aria-label="More pages"
+                                    aria-expanded={tabletMoreOpen}
+                                >
+                                    <MoreHorizontal className="w-4 h-4" />
+                                </button>
 
-                            <AnimatePresence>
-                                {tabletMoreOpen && (
-                                    <motion.div
-                                        initial={{ opacity: 0, y: 6, scale: 0.95 }}
-                                        animate={{ opacity: 1, y: 0, scale: 1 }}
-                                        exit={{ opacity: 0, y: 4, scale: 0.95 }}
-                                        transition={{ type: 'spring', stiffness: 500, damping: 30 }}
-                                        className="absolute top-full right-0 mt-2 z-[100]"
-                                    >
-                                        <div className="flex flex-col min-w-[130px] p-1.5 bg-[#275085]/95 backdrop-blur-xl rounded-2xl border border-[#275085]/30 shadow-[0_8px_24px_rgba(39,80,133,0.35)]">
-                                            {TABLET_NAV_OVERFLOW.map((item) => {
-                                                const IconComponent = 'icon' in item ? (item.icon as React.ComponentType<{ className?: string }>) : null;
-                                                return (
-                                                    <button
-                                                        key={item.label}
-                                                        onClick={() => handleNavClick(item.href)}
-                                                        className={`w-full flex items-center gap-2 text-left px-3 py-2 text-[12px] font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] ${isActive(item.href)
-                                                            ? 'bg-white/15 text-white'
-                                                            : 'text-white/80 hover:bg-white/10 hover:text-white'
-                                                            }`}
-                                                    >
-                                                        {IconComponent ? (
-                                                            <IconComponent className="w-3.5 h-3.5" />
-                                                        ) : (
-                                                            <HugeIcon name={item.iconName} size={14} className="w-3.5 h-3.5" />
-                                                        )}
-                                                        {item.label}
-                                                    </button>
-                                                );
-                                            })}
-                                        </div>
-                                    </motion.div>
-                                )}
-                            </AnimatePresence>
-                        </div>
+                                <AnimatePresence>
+                                    {tabletMoreOpen && (
+                                        <motion.div
+                                            initial={{ opacity: 0, y: 6, scale: 0.95 }}
+                                            animate={{ opacity: 1, y: 0, scale: 1 }}
+                                            exit={{ opacity: 0, y: 4, scale: 0.95 }}
+                                            transition={{ type: 'spring', stiffness: 500, damping: 30 }}
+                                            className="absolute top-full right-0 mt-2 z-[100]"
+                                        >
+                                            <div className="flex flex-col min-w-[130px] p-1.5 bg-[#275085]/95 backdrop-blur-xl rounded-2xl border border-[#275085]/30 shadow-[0_8px_24px_rgba(39,80,133,0.35)]">
+                                                {TABLET_NAV_OVERFLOW.map((item) => {
+                                                    const IconComponent = 'icon' in item ? (item.icon as React.ComponentType<{ className?: string }>) : null;
+                                                    return (
+                                                        <button
+                                                            key={item.label}
+                                                            onClick={() => handleNavClick(item.href)}
+                                                            className={`w-full flex items-center gap-2 text-left px-3 py-2 text-[12px] font-semibold rounded-xl transition-all duration-200 active:scale-[0.98] ${isActive(item.href)
+                                                                ? 'bg-white/15 text-white'
+                                                                : 'text-white/80 hover:bg-white/10 hover:text-white'
+                                                                }`}
+                                                        >
+                                                            {IconComponent ? (
+                                                                <IconComponent className="w-3.5 h-3.5" />
+                                                            ) : (
+                                                                <HugeIcon name={item.iconName} size={14} className="w-3.5 h-3.5" />
+                                                            )}
+                                                            {item.label}
+                                                        </button>
+                                                    );
+                                                })}
+                                            </div>
+                                        </motion.div>
+                                    )}
+                                </AnimatePresence>
+                            </div>
+                        )}
 
-                        {/* Divider */}
-                        <div className="w-px h-4 bg-white/20 mx-0.5" />
-
-                        {/* Aurora */}
-                        <button
-                            onClick={() => setAIAssistantOpen(!isAIAssistantOpen)}
-                            className={`relative px-2 py-1.5 rounded-full transition-colors ${isAIAssistantOpen ? 'text-amber-300' : 'text-white/70 hover:text-white'}`}
-                            title="Aurora AI"
-                        >
-                            <HugeIcon name="AiMagic" size={14} className="w-3.5 h-3.5" />
-                        </button>
-
-                        {/* Search */}
-                        <button
-                            onClick={openSearch}
-                            className="relative px-2 py-1.5 text-white/70 hover:text-white transition-colors rounded-full"
-                            title="Search (⌘K)"
-                        >
-                            <HugeIcon name="Search01" size={14} className="w-3.5 h-3.5" />
-                        </button>
+                        {renderQuickActions(false)}
                     </div>
 
                     {/* ════════════════════════════════════════════
@@ -411,7 +404,6 @@ export default function AppNavbar() {
                                             </div>
                                             <div className="h-px bg-white/15 my-2" />
                                             <div className="p-1">
-                                                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/60 mb-1.5 px-1">AI Suite</p>
                                                 <div className="grid grid-cols-3 gap-1.5">
                                                     {AI_SUITE_ITEMS.map((tool) => (
                                                         <button
@@ -424,18 +416,7 @@ export default function AppNavbar() {
                                                                     : 'bg-white/[0.06] border-white/10 text-white/90 hover:bg-white/15 hover:border-white/25 hover:text-white'
                                                             }`}
                                                         >
-                                                            {tool.label === 'Flashcards' ? (
-                                                                <Image
-                                                                    src="/AIFlashcards.png"
-                                                                    alt="AI Flashcards"
-                                                                    width={20}
-                                                                    height={20}
-                                                                    className="w-5 h-5 object-contain"
-                                                                    unoptimized
-                                                                />
-                                                            ) : (
-                                                                <HugeIcon name={tool.iconName} size={20} className="w-5 h-5" />
-                                                            )}
+                                                            <HugeIcon name={tool.iconName} size={20} className="w-5 h-5" />
                                                             <span className="text-[9px] font-semibold leading-tight text-white">{tool.label}</span>
                                                         </button>
                                                     ))}
@@ -679,7 +660,6 @@ export default function AppNavbar() {
                                             </div>
                                             <div className="h-px bg-white/15 my-2" />
                                             <div className="p-1">
-                                                <p className="text-[9px] font-bold uppercase tracking-[0.14em] text-white/60 mb-1.5 px-1">AI Suite</p>
                                                 <div className="grid grid-cols-3 gap-1.5">
                                                     {AI_SUITE_ITEMS.map(tool => (
                                                         <button
@@ -692,18 +672,7 @@ export default function AppNavbar() {
                                                                     : 'bg-white/[0.06] border-white/10 text-white/90 hover:bg-white/15 hover:border-white/25 hover:text-white'
                                                             }`}
                                                         >
-                                                            {tool.label === 'Flashcards' ? (
-                                                                <Image
-                                                                    src="/AIFlashcards.png"
-                                                                    alt="AI Flashcards"
-                                                                    width={20}
-                                                                    height={20}
-                                                                    className="w-5 h-5 object-contain"
-                                                                    unoptimized
-                                                                />
-                                                            ) : (
-                                                                <HugeIcon name={tool.iconName} size={20} className="w-5 h-5" />
-                                                            )}
+                                                            <HugeIcon name={tool.iconName} size={20} className="w-5 h-5" />
                                                             <span className="text-[9px] font-semibold leading-tight text-white">{tool.label}</span>
                                                         </button>
                                                     ))}
@@ -932,18 +901,7 @@ export default function AppNavbar() {
                                                         : 'bg-white/[0.03] border-white/5 text-white hover:bg-white/10 hover:border-white/20 hover:shadow-[inset_0_1px_1px_rgba(255,255,255,0.18),0_8px_16px_rgba(0,0,0,0.1)]'
                                                 }`}
                                             >
-                                                {tool.label === 'Flashcards' ? (
-                                                    <Image 
-                                                        src="/AIFlashcards.png" 
-                                                        alt="AI Flashcards" 
-                                                        width={24} 
-                                                        height={24} 
-                                                        className="w-6 h-6 object-contain"
-                                                        unoptimized
-                                                    />
-                                                ) : (
-                                                    <HugeIcon name={tool.iconName} size={22} className="w-5.5 h-5.5" />
-                                                )}
+                                                <HugeIcon name={tool.iconName} size={22} className="w-5.5 h-5.5" />
                                                 <span className="text-[10px] font-semibold leading-tight text-white">
                                                     {tool.label}
                                                 </span>

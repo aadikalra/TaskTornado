@@ -31,6 +31,7 @@ interface ChatInputProps {
   activeQuestion?: { question: string; options: string[] } | null;
   onSelectQuestionOption?: (option: string) => void;
   onDismissQuestion?: () => void;
+  onVoiceSubmit?: (text: string) => void | Promise<void>;
 }
 
 export const ChatInput = ({
@@ -55,6 +56,7 @@ export const ChatInput = ({
   activeQuestion,
   onSelectQuestionOption,
   onDismissQuestion,
+  onVoiceSubmit,
 }: ChatInputProps) => {
   const isQuick =
     selectedModel === 'quick' || selectedModel === 'gemma-4-26b-a4b-it';
@@ -71,6 +73,7 @@ export const ChatInput = ({
   const [voiceStatus, setVoiceStatus] = useState<VoiceStatus>('idle');
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [voiceError, setVoiceError] = useState('');
+  const [hasSavedRecording, setHasSavedRecording] = useState(false);
   const [isSendingVoice, setIsSendingVoice] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const voiceRef = useRef<QuickFillVoice | null>(null);
@@ -83,6 +86,8 @@ export const ChatInput = ({
       onStatus: setVoiceStatus,
       onAnalyser: setAnalyser,
       onError: setVoiceError,
+      onRecording: setHasSavedRecording,
+      retryMessage: '',
     });
     voiceRef.current = voice;
     return () => { voice.dispose(); voiceRef.current = null; };
@@ -101,7 +106,13 @@ export const ChatInput = ({
 
   const cancelVoice = () => {
     setIsSendingVoice(false);
-    void voiceRef.current?.stop().catch(() => {});
+    setVoiceError('');
+    voiceRef.current?.cancel();
+  };
+
+  const dismissVoiceError = () => {
+    setVoiceError('');
+    voiceRef.current?.clearRecording();
   };
 
   // Directly stop dictation, transcribe, and send over to Aurora
@@ -113,12 +124,17 @@ export const ChatInput = ({
       const voice = voiceRef.current;
       const text = await voice?.stop();
       if (text && text.trim()) {
-        setInput(text.trim());
-        // Wait a small moment for AIContext input state to commit, then submit
-        setTimeout(() => {
-          formRef.current?.requestSubmit();
-          setIsSendingVoice(false);
-        }, 60);
+        const trimmed = text.trim();
+        setIsSendingVoice(false);
+        if (onVoiceSubmit) {
+          setInput('');
+          await onVoiceSubmit(trimmed);
+        } else {
+          setInput(trimmed);
+          setTimeout(() => {
+            formRef.current?.requestSubmit();
+          }, 0);
+        }
       } else {
         setIsSendingVoice(false);
         setVoiceError('No speech detected. Try again.');
@@ -137,6 +153,10 @@ export const ChatInput = ({
           e.preventDefault();
           void handleVoiceSend();
           return;
+        }
+        if (voiceError || hasSavedRecording) {
+          setVoiceError('');
+          voiceRef.current?.clearRecording();
         }
         return handleSubmit(e);
       }}
@@ -236,8 +256,37 @@ export const ChatInput = ({
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 6 }}
             transition={{ duration: 0.2 }}
-            className="flex items-end gap-2 p-1 relative z-20"
+            className="flex flex-col p-1 relative z-20"
           >
+            {voiceError && !isVoiceActive && (
+              <div
+                role="alert"
+                className="mx-2 mt-1 mb-0.5 flex items-start justify-between gap-2 rounded-xl border border-red-200/80 bg-red-50/90 px-2.5 py-1.5 text-xs text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-300"
+              >
+                <span className="flex-1 leading-snug break-words">{voiceError}</span>
+                <div className="flex shrink-0 items-center gap-1">
+                  {hasSavedRecording && (
+                    <button
+                      type="button"
+                      disabled={isVoiceProcessing || isAILoading}
+                      onClick={() => void handleVoiceSend()}
+                      className="rounded-lg bg-red-600 px-2 py-0.5 text-[11px] font-semibold text-white transition hover:bg-red-700 disabled:opacity-40"
+                    >
+                      Retry
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss voice error"
+                    onClick={dismissVoiceError}
+                    className="rounded-lg p-0.5 text-red-500 transition hover:bg-red-100 hover:text-red-700 dark:hover:bg-red-900/50 dark:hover:text-red-200"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
+              </div>
+            )}
+            <div className="relative flex items-end gap-2">
             <div className="flex-1">
               <div className="relative">
                 {isVoiceActive && (
@@ -255,15 +304,16 @@ export const ChatInput = ({
                     </span>
                   </div>
                 )}
-                {voiceError && !isVoiceActive && (
-                  <p role="alert" className="absolute left-3 right-24 bottom-0 z-10 truncate text-[11px] text-red-600 dark:text-red-400">{voiceError}</p>
-                )}
                 <Textarea
                   data-ai-chat-input="true"
                   ref={inputRef}
                   value={safeInput}
                   onChange={(e) => {
                     const value = e.target.value;
+                    if (voiceError || hasSavedRecording) {
+                      setVoiceError('');
+                      voiceRef.current?.clearRecording();
+                    }
                     setInput(value);
                   }}
                   placeholder={
@@ -392,6 +442,7 @@ export const ChatInput = ({
                   </>
                 )}
               </div>
+            </div>
             </div>
           </motion.div>
         )}

@@ -6,6 +6,8 @@ import { HugeIcon } from '@/lib/huge-icon-map';
 import { getFullVersionString } from '@/config/version';
 import { useAuth } from '@/context/AuthContext';
 import { useClassContext, type Class } from '@/context/ClassContext';
+import { useDarkMode } from '@/context/DarkModeContext';
+import { getDashboardClassIconColor } from '@/lib/class-display-colors';
 import { parseSmartGradeText, type ParsedGradeAssignment as Assignment } from '@/lib/grades/smart-grade-parser';
 import Cookies from 'js-cookie';
 
@@ -100,6 +102,7 @@ const GradeParsingProgressBar = ({ liveText }: { liveText: string }) => {
 export default function GradeCalculatorPage() {
     const { user } = useAuth() || {};
     const { classes, updateClass, loading: classesLoading } = useClassContext();
+    const { isDark } = useDarkMode();
 
     // Selected Class Context
     const [selectedClass, setSelectedClass] = useState<Class | null>(null);
@@ -130,7 +133,8 @@ export default function GradeCalculatorPage() {
     const [manualPossible, setManualPossible] = useState('');
     const [liveStreamText, setLiveStreamText] = useState('');
 
-    const selectedClassColor = selectedClass?.color || '#3182CE';
+    const selectedClassIndex = classes.findIndex(cls => cls.id === selectedClass?.id);
+    const selectedClassColor = getDashboardClassIconColor(Math.max(0, selectedClassIndex), isDark);
     const selectedClassIcon = selectedClass?.icon || 'BookOpen01';
 
     const assessmentWeight = 100 - practiceWeight;
@@ -622,7 +626,7 @@ export default function GradeCalculatorPage() {
                                         const gradeData = classGrades[cls.id];
                                         const gradeColor = gradeData ? getLetterGrade(gradeData.finalGrade).color : '';
                                         const letterGrade = gradeData ? getLetterGrade(gradeData.finalGrade).letter : '';
-                                        const classColor = cls.color || '#3182CE';
+                                        const classColor = getDashboardClassIconColor(index, isDark);
                                         const classIcon = cls.icon || 'BookOpen01';
 
                                         return (
@@ -638,8 +642,8 @@ export default function GradeCalculatorPage() {
                                                     <div className="flex items-center gap-4 flex-1 min-w-0">
                                                         {/* Class Icon Container (Tinted Box Pattern) */}
                                                         <div
-                                                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border border-black/5 dark:border-white/5 transition-transform group-hover:scale-110"
-                                                            style={{ backgroundColor: `${classColor}15`, color: classColor }}
+                                                            className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 border transition-transform group-hover:scale-110"
+                                                            style={{ backgroundColor: `${classColor}1F`, borderColor: `${classColor}40`, color: classColor }}
                                                         >
                                                             <HugeIcon name={classIcon} size={18} />
                                                         </div>
@@ -647,7 +651,7 @@ export default function GradeCalculatorPage() {
                                                         {/* Class Title and Metadata */}
                                                         <div className="flex-1 min-w-0">
                                                             <div className="flex items-center gap-2.5 mb-1">
-                                                                <h3 className="text-[15px] font-bold text-sky-900 dark:text-white truncate group-hover:text-sky-600 dark:group-hover:text-sky-300 transition-colors">
+                                                                <h3 className="text-[15px] font-bold truncate" style={{ color: classColor }}>
                                                                     {cls.name}
                                                                 </h3>
 
@@ -746,14 +750,17 @@ export default function GradeCalculatorPage() {
                                 </button>
 
                                 <div className="flex items-center gap-3">
-                                    <div className="flex items-center gap-2.5 px-3 py-1.5 bg-[#ebf6b5]/60 dark:bg-sky-500/20 rounded-full">
+                                    <div
+                                        className="flex items-center gap-2.5 rounded-full border px-3 py-1.5"
+                                        style={{ backgroundColor: `${selectedClassColor}1F`, borderColor: `${selectedClassColor}40`, color: selectedClassColor }}
+                                    >
                                         <div
                                             className="w-5 h-5 rounded-md flex items-center justify-center shrink-0"
-                                            style={{ backgroundColor: `${selectedClassColor}20`, color: selectedClassColor }}
+                                            style={{ backgroundColor: `${selectedClassColor}20` }}
                                         >
                                             <HugeIcon name={selectedClassIcon} size={12} />
                                         </div>
-                                        <span className="text-[11px] font-bold text-sky-600 dark:text-sky-400">
+                                        <span className="text-[11px] font-bold">
                                             {selectedClass.name}
                                         </span>
                                     </div>

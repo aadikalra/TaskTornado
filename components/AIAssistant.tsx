@@ -14,7 +14,6 @@ import { useHotkeys } from 'react-hotkeys-hook';
 import { useAI } from '@/context/AIContext';
 
 import { useRateLimitReset } from '@/hooks/useRateLimitReset';
-import { useDarkMode } from '@/context/DarkModeContext';
 
 import { HugeIcon } from '@/lib/huge-icon-map';
 import { PanelRight } from 'lucide-react';
@@ -44,7 +43,7 @@ import BulkAddHomeworkDisplay from '@/components/BulkAddHomeworkDisplay';
 import { Message, InteractiveButton, AIChecklistData } from './ai-assistant/types';
 import { parseInteractiveButtons, parseChecklist, getCookie, setCookie, deleteCookie, getMessageGroups } from './ai-assistant/utils';
 import { GenerationProgressBar } from './ai-assistant/GenerationProgressBar';
-import { AuraVideoIcon } from './ai-assistant/AuraVideoIcon';
+import { AuroraAvatar } from './ai-assistant/AuroraAvatar';
 import { ChatInput } from './ai-assistant/ChatInput';
 import { ContextChips } from './ai-assistant/ContextChips';
 import { MessageItem } from './ai-assistant/MessageItem';
@@ -96,6 +95,52 @@ interface AIAssistantProps {
   isOpen?: boolean;
   onClose?: () => void;
   isCentered?: boolean;
+}
+
+function normalizeTitleKey(title: string): string {
+  return title.toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim();
+}
+
+function calendarDayKey(date: Date | string): string {
+  if (typeof date === 'string') {
+    const match = date.trim().match(/^(\d{4}-\d{2}-\d{2})/);
+    if (match) return match[1];
+  }
+  const parsed = date instanceof Date ? date : new Date(date);
+  if (isNaN(parsed.getTime())) return '';
+  const year = parsed.getFullYear();
+  const month = String(parsed.getMonth() + 1).padStart(2, '0');
+  const day = String(parsed.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function formatShortDateLabel(date: Date): string {
+  return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+}
+
+const PLACEHOLDER_ADD_CONTENTS = new Set([
+  'Preparing your homework update.',
+  'Preparing your test update.',
+  'Adding your homework…',
+  'Adding your test…',
+  'Adding your homework and test…',
+]);
+
+function summarizeBulkDisplayForHistory(msg: Message): string {
+  if (msg.role === 'assistant' && msg.bulkAddDisplay?.homeworks?.length && PLACEHOLDER_ADD_CONTENTS.has(msg.content.trim())) {
+    const kind = msg.bulkAddDisplay.itemType === 'test' ? 'test' : 'homework';
+    const classById = new Map(msg.bulkAddDisplay.classes.map((c) => [c.id, c.name]));
+    return msg.bulkAddDisplay.homeworks.map((item) => {
+      const cls = classById.get(item.classId) || (item as { className?: string }).className || 'your class';
+      const dateLabel = item.dueDate
+        ? new Date(item.dueDate).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' })
+        : '';
+      return dateLabel
+        ? `Added ${kind} “${item.title}” to ${cls} (${dateLabel}).`
+        : `Added ${kind} “${item.title}” to ${cls}.`;
+    }).join(' ');
+  }
+  return msg.content;
 }
 
 export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }: AIAssistantProps = {}) {
@@ -208,6 +253,30 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const { homeworks = [], addHomework = async () => { }, updateHomework, deleteHomework } = homeworkContext;
   const { tests = [], addTest = async () => { } } = testContext || {};
 
+  const homeworksRef = useRef(homeworks);
+  homeworksRef.current = homeworks;
+  const testsRef = useRef(tests);
+  testsRef.current = tests;
+
+  const findMatchingClass = (className?: string) => {
+    const reqName = (className || '').trim().toLowerCase();
+    if (!reqName) {
+      return classes.length === 1 ? classes[0] : undefined;
+    }
+    return classes.find((c: any) => {
+      const cName = (c.name || '').toLowerCase();
+      if (!cName) return false;
+      return (
+        cName === reqName ||
+        cName.includes(reqName) ||
+        reqName.includes(cName) ||
+        (reqName.includes('math') && (cName.includes('calc') || cName.includes('algebra') || cName.includes('geom') || cName.includes('math') || cName.includes('trig'))) ||
+        (reqName.includes('english') && (cName.includes('english') || cName.includes('lit') || cName.includes('lang') || cName.includes('ela'))) ||
+        (reqName.includes('science') && (cName.includes('bio') || cName.includes('chem') || cName.includes('phys') || cName.includes('sci')))
+      );
+    });
+  };
+
   const parseDueDate = (dateStr?: string): Date => {
     if (!dateStr) return new Date();
     const trimmed = dateStr.trim();
@@ -249,7 +318,6 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const [toasts, setToasts] = useState<Toast[]>([]);
 
   // Dark mode
-  const { isDark } = useDarkMode();
   const { handlePlanLimitError } = useUpgrade();
 
   // The server connection and atomic free quota are authoritative. Keep free-tier
@@ -264,24 +332,6 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     dailyAllowanceEnabled && !usingOwnKey && quotaSummary &&
     quotaSummary.usage.combined >= quotaSummary.limits.combined
   );
-
-  // AI Personality setting
-  type AIPersonality = 'default' | 'professional' | 'friendly' | 'candid' | 'quirky' | 'efficient' | 'nerdy' | 'cynical';
-  const [aiPersonality, setAIPersonality] = useState<AIPersonality>('default');
-
-  // Load AI personality from cookie
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      const savedPersonality = document.cookie
-        .split('; ')
-        .find(row => row.startsWith('aiPersonality='))
-        ?.split('=')[1];
-
-      if (savedPersonality) {
-        setAIPersonality(savedPersonality as AIPersonality);
-      }
-    }
-  }, []);
 
   // Automatically clear rate-limit cookies at midnight
   useRateLimitReset();
@@ -684,7 +734,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
         timestamp: new Date(),
       } as Message).map(msg => ({
         role: msg.role,
-        content: msg.content,
+        content: summarizeBulkDisplayForHistory(msg),
       }));
 
       // Call AI API
@@ -745,6 +795,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
       const accumulatedToolCalls: { id?: string, name: string, args: any, status?: 'loading' | 'success' | 'error', error?: string }[] = [];
       const assignmentSummaries: string[] = [];
       const executedAssignmentCalls = new Set<string>();
+      const addSummaryLines: string[] = [];
+      const executedAddCalls = new Set<string>();
 
       for await (const data of readChatEvents(response)) {
         if (data.error || data.type === 'error') {
@@ -920,7 +972,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
           });
 
           // Execute state-modifying database updates completely outside of the render cycle
-          for (const tc of accumulatedToolCalls) {
+          for (let tcIdx = 0; tcIdx < accumulatedToolCalls.length; tcIdx++) {
+            const tc = accumulatedToolCalls[tcIdx];
             const toolCall = tc.name;
             const toolArgs = tc.args;
 
@@ -959,241 +1012,208 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
               continue;
             }
 
-            setTimeout(async () => {
-              if (toolCall === 'add_homework' && toolArgs) {
-                const itemsToAdd: Array<{
-                  className?: string;
-                  title?: string;
-                  dueDate?: string;
-                  priority?: string;
-                  description?: string;
-                  links?: string[];
-                }> = Array.isArray(toolArgs.assignments) && toolArgs.assignments.length > 0
+            if ((toolCall === 'add_homework' || toolCall === 'add_multiple_homeworks') && toolArgs) {
+              const callId = tc.id || `${toolCall}-${tcIdx}`;
+              if (executedAddCalls.has(callId)) continue;
+              executedAddCalls.add(callId);
+
+              const itemsToAdd: Array<{
+                className?: string;
+                title?: string;
+                dueDate?: string;
+                priority?: string;
+                description?: string;
+                links?: any[];
+              }> = toolCall === 'add_homework'
+                ? (Array.isArray(toolArgs.assignments) && toolArgs.assignments.length > 0
                   ? toolArgs.assignments
-                  : (toolArgs.title ? [toolArgs] : []);
+                  : (toolArgs.title ? [toolArgs] : []))
+                : (Array.isArray(toolArgs.homeworks) ? toolArgs.homeworks : []);
 
-                if (itemsToAdd.length > 0) {
-                  const addedHomeworks: any[] = [];
-                  const usedClasses: any[] = [];
-                  const usedClassIds = new Set<string>();
+              const addedHomeworks: any[] = [];
+              const usedClasses: any[] = [];
+              const usedClassIds = new Set<string>();
+              const skippedDuplicates: string[] = [];
+              const failures: string[] = [];
+              const batchKeys = new Set(
+                homeworksRef.current
+                  .filter(hw => !hw.completed)
+                  .map(hw => `${hw.classId}::${normalizeTitleKey(hw.title)}::${calendarDayKey(hw.dueDate)}`)
+              );
 
-                  for (const item of itemsToAdd) {
-                    const { className, title, dueDate, priority, description, links } = item;
-                    if (!title) continue;
-                    const matchedClass = classes.find((c: any) => {
-                      const cName = (c.name || '').toLowerCase();
-                      const reqName = (className || '').toLowerCase();
-                      if (!cName || !reqName) return false;
-                      return (
-                        cName === reqName ||
-                        cName.includes(reqName) ||
-                        reqName.includes(cName) ||
-                        (reqName.includes('math') && (cName.includes('calc') || cName.includes('algebra') || cName.includes('geom') || cName.includes('math') || cName.includes('trig'))) ||
-                        (reqName.includes('english') && (cName.includes('english') || cName.includes('lit') || cName.includes('lang') || cName.includes('ela'))) ||
-                        (reqName.includes('science') && (cName.includes('bio') || cName.includes('chem') || cName.includes('phys') || cName.includes('sci')))
-                      );
-                    });
-
-                    if (matchedClass) {
-                      const parsedDate = parseDueDate(dueDate);
-                      const formattedLinks = Array.isArray(links)
-                        ? links.map((l: any) =>
-                            typeof l === 'string'
-                              ? { id: `link-${Math.random().toString(36).substring(2, 9)}`, title: 'Reference Link', url: l }
-                              : { id: l.id || `link-${Math.random().toString(36).substring(2, 9)}`, title: l.title || 'Reference Link', url: l.url || '' }
-                          ).filter((l: any) => Boolean(l.url))
-                        : [];
-                      try {
-                        await addHomework(matchedClass.id, title, parsedDate, (priority as any) || 'medium', formattedLinks, description || '');
-                        addedHomeworks.push({
-                          id: `temp-${Math.random()}`,
-                          title,
-                          dueDate: parsedDate.toISOString(),
-                          priority: priority || 'medium',
-                          description: description || '',
-                          links: formattedLinks,
-                          classId: matchedClass.id,
-                          className: matchedClass.name,
-                          pinned: false,
-                          completed: false,
-                        });
-                        if (!usedClassIds.has(matchedClass.id)) {
-                          usedClassIds.add(matchedClass.id);
-                          usedClasses.push(matchedClass);
-                        }
-                      } catch (err: any) {
-                        console.error('Error adding homework from AI:', err);
-                      }
-                    }
-                  }
-
-                  if (addedHomeworks.length > 0 && messageIdToUpdate !== undefined) {
-                    setMessages(prev => {
-                      const copy = [...prev];
-                      const idx = copy.findIndex(m => m.id === messageIdToUpdate);
-                      if (idx !== -1) {
-                        const updatedCalls = (copy[idx].toolCalls || []).map(tc => 
-                          tc.name === 'add_homework' ? { ...tc, status: 'success' as const } : tc
-                        );
-                        copy[idx] = {
-                          ...copy[idx],
-                          toolCalls: updatedCalls,
-                          bulkAddDisplay: {
-                            homeworks: addedHomeworks,
-                            classes: usedClasses,
-                          },
-                        };
-                      }
-                      return copy;
-                    });
-                  }
-                }
-              }
-
-              if (toolCall === 'add_multiple_homeworks' && toolArgs?.homeworks) {
-                const homeworksToAdd = toolArgs.homeworks;
-                const addedHomeworks: Homework[] = [];
-                const matchedClassesSet = new Set<Class>();
-                let hasFailures = false;
-                let lastErrorMessage = '';
-
-                for (const hw of homeworksToAdd) {
-                  const { className, title, dueDate, priority, description } = hw;
-                  const matchedClass = classes.find((c: any) => c.name.toLowerCase() === className?.toLowerCase());
-                  if (matchedClass) {
-                    const parsedDate = dueDate ? new Date(dueDate + 'T12:00:00') : new Date();
-                    try {
-                      await addHomework(matchedClass.id, title, parsedDate, priority || 'medium', [], description || '');
-                      
-                      addedHomeworks.push({
-                        id: `hw-${Date.now()}-${Math.random()}`,
-                        title,
-                        dueDate: dueDate || new Date().toISOString(),
-                        priority: priority || 'medium',
-                        description: description || '',
-                        links: [],
-                        className: matchedClass.name,
-                        classId: matchedClass.id
-                      } as any);
-                      matchedClassesSet.add(matchedClass);
-                    } catch (err: any) {
-                      console.error('Error adding multiple homework item:', err);
-                      hasFailures = true;
-                      lastErrorMessage = err.message || `Failed to add "${title}"`;
-                    }
-                  } else {
-                    hasFailures = true;
-                    lastErrorMessage = `Class "${className}" not found for "${title}"`;
-                  }
+              for (const item of itemsToAdd) {
+                const title = typeof item.title === 'string' ? item.title.trim() : '';
+                if (!title) continue;
+                const matchedClass = findMatchingClass(item.className);
+                if (!matchedClass) {
+                  failures.push(`Class "${item.className || 'Unknown'}" not found for "${title}".`);
+                  continue;
                 }
 
-                if (messageIdToUpdate !== undefined) {
-                  setMessages(prev => {
-                    const copy = [...prev];
-                    const idx = copy.findIndex(m => m.id === messageIdToUpdate);
-                    if (idx !== -1) {
-                      const updatedCalls = (copy[idx].toolCalls || []).map(tc => {
-                        if (tc.name === 'add_multiple_homeworks') {
-                          if (hasFailures && addedHomeworks.length === 0) {
-                            return { ...tc, status: 'error' as const, error: lastErrorMessage };
-                          } else if (hasFailures) {
-                            return { ...tc, status: 'success' as const, error: `Partially added: ${lastErrorMessage}` };
-                          } else {
-                            return { ...tc, status: 'success' as const };
-                          }
-                        }
-                        return tc;
-                      });
-
-                      copy[idx] = {
-                        ...copy[idx],
-                        toolCalls: updatedCalls,
-                        bulkAddDisplay: addedHomeworks.length > 0 ? {
-                          homeworks: addedHomeworks,
-                          classes: Array.from(matchedClassesSet)
-                        } : copy[idx].bulkAddDisplay
-                      };
-                    }
-                    return copy;
-                  });
+                const parsedDate = parseDueDate(item.dueDate);
+                const dedupeKey = `${matchedClass.id}::${normalizeTitleKey(title)}::${calendarDayKey(parsedDate)}`;
+                if (batchKeys.has(dedupeKey)) {
+                  skippedDuplicates.push(`“${title}” is already in ${matchedClass.name} for ${formatShortDateLabel(parsedDate)}.`);
+                  continue;
                 }
-              }
 
-              if (toolCall === 'add_test' && toolArgs) {
-                const itemsToAdd = Array.isArray(toolArgs.tests)
-                  ? toolArgs.tests
-                  : toolArgs.title
-                  ? [toolArgs]
+                const formattedLinks = Array.isArray(item.links)
+                  ? item.links.map((l: any) =>
+                      typeof l === 'string'
+                        ? { id: `link-${Math.random().toString(36).substring(2, 9)}`, title: 'Reference Link', url: l }
+                        : { id: l.id || `link-${Math.random().toString(36).substring(2, 9)}`, title: l.title || 'Reference Link', url: l.url || '' }
+                    ).filter((l: any) => Boolean(l.url))
                   : [];
 
-                const addedTests: any[] = [];
-                const usedClasses: any[] = [];
-                const usedClassIds = new Set<string>();
-
-                for (const item of itemsToAdd) {
-                  const { className, title, date, testType, description } = item;
-                  if (!title) continue;
-                  const matchedClass = classes.find((c: any) => {
-                    const cName = (c.name || '').toLowerCase();
-                    const reqName = (className || '').toLowerCase();
-                    if (!cName || !reqName) return false;
-                    return (
-                      cName === reqName ||
-                      cName.includes(reqName) ||
-                      reqName.includes(cName) ||
-                      (reqName.includes('math') && (cName.includes('calc') || cName.includes('algebra') || cName.includes('geom') || cName.includes('math') || cName.includes('trig'))) ||
-                      (reqName.includes('english') && (cName.includes('english') || cName.includes('lit') || cName.includes('lang') || cName.includes('ela'))) ||
-                      (reqName.includes('science') && (cName.includes('bio') || cName.includes('chem') || cName.includes('phys') || cName.includes('sci')))
-                    );
+                try {
+                  await addHomework(matchedClass.id, title, parsedDate, (item.priority as any) || 'medium', formattedLinks, item.description || '');
+                  batchKeys.add(dedupeKey);
+                  addedHomeworks.push({
+                    id: `temp-${Math.random()}`,
+                    title,
+                    dueDate: parsedDate.toISOString(),
+                    priority: item.priority || 'medium',
+                    description: item.description || '',
+                    links: formattedLinks,
+                    classId: matchedClass.id,
+                    className: matchedClass.name,
+                    pinned: false,
+                    completed: false,
                   });
-
-                  if (matchedClass) {
-                    const parsedDate = parseDueDate(date);
-                    try {
-                      await addTest(matchedClass.id, title, parsedDate, (testType || 'exam') as any, { description: description || '', priority: 'high' });
-                      addedTests.push({
-                        id: `temp-test-${Math.random()}`,
-                        title,
-                        dueDate: parsedDate.toISOString(),
-                        priority: 'high',
-                        testType: testType || 'exam',
-                        description: description || '',
-                        links: [],
-                        classId: matchedClass.id,
-                        className: matchedClass.name,
-                      });
-                      if (!usedClassIds.has(matchedClass.id)) {
-                        usedClassIds.add(matchedClass.id);
-                        usedClasses.push(matchedClass);
-                      }
-                    } catch (err: any) {
-                      console.error('Error adding test from AI:', err);
-                    }
+                  if (!usedClassIds.has(matchedClass.id)) {
+                    usedClassIds.add(matchedClass.id);
+                    usedClasses.push(matchedClass);
+                  }
+                  addSummaryLines.push(`Added homework “${title}” to ${matchedClass.name} (due ${formatShortDateLabel(parsedDate)}, ${item.priority || 'medium'} priority).`);
+                } catch (err: any) {
+                  console.error('Error adding homework from AI:', err);
+                  if (err instanceof Error && err.message.startsWith('PLAN_LIMIT:')) {
+                    handlePlanLimitError(err);
+                    failures.push(err.message.slice('PLAN_LIMIT:'.length));
+                  } else {
+                    failures.push(err?.message || `Couldn’t add "${title}".`);
                   }
                 }
+              }
 
-                if (messageIdToUpdate !== undefined) {
-                  setMessages(prev => {
-                    const copy = [...prev];
-                    const idx = copy.findIndex(m => m.id === messageIdToUpdate);
-                    if (idx !== -1) {
-                      const updatedCalls = (copy[idx].toolCalls || []).map(tc => 
-                        tc.name === 'add_test' ? { ...tc, status: 'success' as const } : tc
-                      );
-                      copy[idx] = {
-                        ...copy[idx],
-                        toolCalls: updatedCalls,
-                        bulkAddDisplay: addedTests.length > 0 ? {
-                          homeworks: addedTests,
-                          classes: usedClasses,
-                        } : copy[idx].bulkAddDisplay,
-                      };
-                    }
-                    return copy;
+              addSummaryLines.push(...skippedDuplicates, ...failures);
+              const callStatus: 'success' | 'error' = (failures.length > 0 && addedHomeworks.length === 0 && skippedDuplicates.length === 0) ? 'error' : 'success';
+              const callError = failures.length > 0
+                ? (addedHomeworks.length > 0 ? `Partially added: ${failures.join(' ')}` : failures.join(' '))
+                : undefined;
+
+              if (messageIdToUpdate !== undefined) {
+                const nextContent = addSummaryLines.length > 0
+                  ? addSummaryLines.join('\n\n')
+                  : 'I couldn’t add that homework because no matching assignment details were found.';
+                setMessages(prev => prev.map(message => message.id === messageIdToUpdate ? {
+                  ...message,
+                  content: nextContent,
+                  toolCalls: (message.toolCalls || []).map(call => (tc.id ? call.id === tc.id : call.name === toolCall)
+                    ? { ...call, status: callStatus, error: callError }
+                    : call),
+                  bulkAddDisplay: addedHomeworks.length > 0 ? {
+                    homeworks: addedHomeworks,
+                    classes: usedClasses,
+                    itemType: 'assignment',
+                  } : message.bulkAddDisplay,
+                } : message));
+              }
+              continue;
+            }
+
+            if (toolCall === 'add_test' && toolArgs) {
+              const callId = tc.id || `${toolCall}-${tcIdx}`;
+              if (executedAddCalls.has(callId)) continue;
+              executedAddCalls.add(callId);
+
+              const itemsToAdd = Array.isArray(toolArgs.tests)
+                ? toolArgs.tests
+                : toolArgs.title
+                ? [toolArgs]
+                : [];
+
+              const addedTests: any[] = [];
+              const usedClasses: any[] = [];
+              const usedClassIds = new Set<string>();
+              const skippedDuplicates: string[] = [];
+              const failures: string[] = [];
+              const batchKeys = new Set(
+                testsRef.current
+                  .filter(t => t.status !== 'taken' && t.status !== 'cancelled')
+                  .map(t => `${t.classId}::${normalizeTitleKey(t.title)}::${calendarDayKey(t.testDate)}`)
+              );
+
+              for (const item of itemsToAdd) {
+                const title = typeof item.title === 'string' ? item.title.trim() : '';
+                if (!title) continue;
+                const matchedClass = findMatchingClass(item.className);
+                if (!matchedClass) {
+                  failures.push(`Class "${item.className || 'Unknown'}" not found for "${title}".`);
+                  continue;
+                }
+
+                const parsedDate = parseDueDate(item.date);
+                const dedupeKey = `${matchedClass.id}::${normalizeTitleKey(title)}::${calendarDayKey(parsedDate)}`;
+                if (batchKeys.has(dedupeKey)) {
+                  skippedDuplicates.push(`“${title}” is already scheduled in ${matchedClass.name} for ${formatShortDateLabel(parsedDate)}.`);
+                  continue;
+                }
+
+                try {
+                  await addTest(matchedClass.id, title, parsedDate, (item.testType || 'exam') as any, { description: item.description || '', priority: 'high' });
+                  batchKeys.add(dedupeKey);
+                  addedTests.push({
+                    id: `temp-test-${Math.random()}`,
+                    title,
+                    dueDate: parsedDate.toISOString(),
+                    priority: 'high',
+                    testType: item.testType || 'exam',
+                    description: item.description || '',
+                    links: [],
+                    classId: matchedClass.id,
+                    className: matchedClass.name,
                   });
+                  if (!usedClassIds.has(matchedClass.id)) {
+                    usedClassIds.add(matchedClass.id);
+                    usedClasses.push(matchedClass);
+                  }
+                  addSummaryLines.push(`Added test “${title}” to ${matchedClass.name} (${formatShortDateLabel(parsedDate)}).`);
+                } catch (err: any) {
+                  console.error('Error adding test from AI:', err);
+                  if (err instanceof Error && err.message.startsWith('PLAN_LIMIT:')) {
+                    handlePlanLimitError(err);
+                    failures.push(err.message.slice('PLAN_LIMIT:'.length));
+                  } else {
+                    failures.push(err?.message || `Couldn’t add "${title}".`);
+                  }
                 }
               }
-            }, 0);
+
+              addSummaryLines.push(...skippedDuplicates, ...failures);
+              const callStatus: 'success' | 'error' = (failures.length > 0 && addedTests.length === 0 && skippedDuplicates.length === 0) ? 'error' : 'success';
+              const callError = failures.length > 0
+                ? (addedTests.length > 0 ? `Partially added: ${failures.join(' ')}` : failures.join(' '))
+                : undefined;
+
+              if (messageIdToUpdate !== undefined) {
+                const nextContent = addSummaryLines.length > 0
+                  ? addSummaryLines.join('\n\n')
+                  : 'I couldn’t add that test because no matching test details were found.';
+                setMessages(prev => prev.map(message => message.id === messageIdToUpdate ? {
+                  ...message,
+                  content: nextContent,
+                  toolCalls: (message.toolCalls || []).map(call => (tc.id ? call.id === tc.id : call.name === toolCall)
+                    ? { ...call, status: callStatus, error: callError }
+                    : call),
+                  bulkAddDisplay: addedTests.length > 0 ? {
+                    homeworks: addedTests,
+                    classes: usedClasses,
+                    itemType: 'test',
+                  } : message.bulkAddDisplay,
+                } : message));
+              }
+            }
           }
         }
       }
@@ -1260,10 +1280,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     }
   };
 
-  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-
-    const userInput = input.trim();
+  const submitMessageText = async (rawText: string, animateFromComposer = false) => {
+    const userInput = rawText.trim();
 
     if (!userInput || isAILoading) return;
 
@@ -1296,7 +1314,12 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     }
 
     // Regular AI chat — triggerAIResponse handles adding both user and assistant messages
-    await triggerAIResponse(userInput, true);
+    await triggerAIResponse(userInput, animateFromComposer);
+  };
+
+  const handleSubmit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    await submitMessageText(input, true);
   };
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -1390,6 +1413,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
       </div>
     );
   };
+
+  const lastAssistantMessageIndex = messages.findLastIndex(message => message.role === 'assistant');
 
   return (
     <>
@@ -1608,22 +1633,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
                     transition={{ duration: 0.2 }}
                     className="h-full flex flex-col items-center justify-center text-center p-8 absolute inset-0"
                   >
-                    <motion.div
-                      layoutId="aurora-sphere"
-                      className="mb-2 pointer-events-none select-none"
-                      transition={{ type: "spring", stiffness: 300, damping: 30 }}
-                    >
-                      <video
-                        key={isDark ? 'dark' : 'light'}
-                        autoPlay
-                        loop
-                        muted
-                        playsInline
-                        className="w-32 h-32 object-contain"
-                      >
-                        <source src={isDark ? "/AI SphereDark2.mp4" : "/AI SphereNew.mp4"} type="video/mp4" />
-                      </video>
-                    </motion.div>
+                    <AuroraAvatar layoutId="aurora-avatar" className="mb-2 size-32 pointer-events-none" />
 
                     <motion.div
                       key="landing-text"
@@ -1657,8 +1667,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
                         key={`${msg.id}-${idx}`}
                         msg={msg}
                         idx={idx}
-                        isLastAssistantMessage={messages.findIndex(m => m.role === 'assistant') === idx}
-                        selectedModel={selectedModel}
+                        isLastAssistantMessage={lastAssistantMessageIndex === idx}
+                        isAwaitingInput={lastAssistantMessageIndex === idx && !!activeClarificationQuestion}
                         expandedThoughts={expandedThoughts}
                         setExpandedThoughts={setExpandedThoughts}
                         expandedToolDetails={expandedToolDetails}
@@ -1729,6 +1739,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
                   triggerAIResponse(selectedOption);
                 }}
                 onDismissQuestion={() => setActiveClarificationQuestion(null)}
+                onVoiceSubmit={(text) => submitMessageText(text, false)}
               />
             </div>
           </motion.div>

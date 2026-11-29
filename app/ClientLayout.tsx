@@ -40,10 +40,6 @@ const DictionaryPopup = dynamic(
   { ssr: false }
 );
 
-const AdvancedAIGlow = dynamic(() => import('@/components/AdvancedAIGlow'), {
-  ssr: false,
-});
-
 interface ClientLayoutProps {
   children: React.ReactNode;
   /** @deprecated The sidebar has been removed; kept so existing layouts still compile. */
@@ -77,15 +73,9 @@ export function ClientLayout({ children, initialSidebarCollapsed }: ClientLayout
   const [contextMenu, setContextMenu] = React.useState<{ x: number; y: number; hasSelection?: boolean; selectedText?: string; isAiChat?: boolean } | null>(null);
   const [dictionaryWord, setDictionaryWord] = React.useState<string | null>(null);
 
-  // Advanced AI Mode state + accessibility preferences from cookies
-  const [advancedAIMode, setAdvancedAIMode] = React.useState(false);
-
+  // Restore accessibility preferences from cookies.
   React.useEffect(() => {
     const cookies = document.cookie.split('; ');
-    const saved = cookies.find(row => row.startsWith('advancedAIMode='));
-    if (saved) {
-      setAdvancedAIMode(saved.split('=')[1] === 'true');
-    }
     const dyslexic = cookies.find(row => row.startsWith('useDyslexicFont='));
     if (dyslexic?.split('=')[1] === 'true') {
       if (!document.getElementById('opendyslexic-stylesheet')) {
@@ -166,7 +156,6 @@ export function ClientLayout({ children, initialSidebarCollapsed }: ClientLayout
   return (
     <>
       {process.env.NEXT_PUBLIC_IS_VERCEL === '1' && <Analytics />}
-      {advancedAIMode && <AdvancedAIGlow enabled={advancedAIMode} />}
       <div className="min-h-screen flex flex-col" onContextMenu={handleContextMenu}>
         {/* SearchBar - mounted only when opened via Cmd+K / search trigger */}
         {isSearchOpen && <SearchBar />}

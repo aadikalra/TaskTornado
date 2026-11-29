@@ -6,15 +6,18 @@ import type { Homework, Class } from '@/context/ClassContext';
 import { getDueDateLabel, getDueDateIcon } from '@/lib/dateUtils';
 import { getClassIcon } from '@/lib/icon-map';
 import { HugeIcon } from '@/lib/huge-icon-map';
+import { ResourcePreviewLink } from './ResourcePreviewLink';
 type BulkAddHomeworkDisplayProps = {
   homeworks: Homework[];
   classes: Class[];
+  itemType?: 'assignment' | 'test';
   onClose?: () => void;
 };
 
 const BulkAddHomeworkDisplay = ({ 
   homeworks, 
   classes, 
+  itemType = 'assignment',
   onClose 
 }: BulkAddHomeworkDisplayProps) => {
   const [selectedHomework, setSelectedHomework] = useState<any>(null);
@@ -143,7 +146,7 @@ const BulkAddHomeworkDisplay = ({
           </div>
           <div>
             <h3 className="font-semibold text-sky-900 dark:text-sky-100">
-              {homeworks.length} Assignment{homeworks.length > 1 ? 's' : ''} Added
+              {homeworks.length} {itemType === 'test' ? 'Test' : 'Assignment'}{homeworks.length > 1 ? 's' : ''} Added
             </h3>
             <p className="text-xs text-sky-600/50 dark:text-sky-400/50">
               Successfully added to your dashboard
@@ -277,9 +280,10 @@ const BulkAddHomeworkDisplay = ({
                       </h3>
                       <div className="space-y-2">
                         {selectedHomework.links.map((link: any, linkIndex: number) => (
-                          <a
+                          <ResourcePreviewLink
                             key={linkIndex}
                             href={link.url}
+                            label={link.title || link.url}
                             target="_blank"
                             rel="noopener noreferrer"
                             className="flex items-center gap-2 p-2 rounded-lg bg-sky-50 dark:bg-sky-500/10 hover:bg-sky-100 dark:hover:bg-sky-500/20 transition-colors"
@@ -288,7 +292,7 @@ const BulkAddHomeworkDisplay = ({
                             <span className="text-sm text-sky-700 dark:text-sky-300 truncate">
                               {link.title || link.url}
                             </span>
-                          </a>
+                          </ResourcePreviewLink>
                         ))}
                       </div>
                     </div>

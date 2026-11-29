@@ -3,6 +3,7 @@
 @plugin "tailwind-scrollbar-hide";
 @import "tailwindcss";
 @import "tw-animate-css";
+@import "../components/ui/trace.css";
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {

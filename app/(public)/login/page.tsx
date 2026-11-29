@@ -654,7 +654,7 @@ export default function LoginPage() {
                 <button
                   type="submit"
                   disabled={loading}
-                  className="w-full flex items-center justify-center gap-2 py-3 bg-[#275085] dark:bg-[#4f8df0] text-white font-sans font-bold text-[14px] hover:bg-[#1e3f6a] dark:hover:bg-[#3b82f6] transition-all rounded-xl active:scale-[0.98] disabled:opacity-50 shadow-md shadow-[#275085]/10 dark:shadow-none"
+                  className="w-full h-10 flex items-center justify-center gap-2 bg-[#275085] dark:bg-[#4f8df0] text-white font-sans font-bold text-[14px] hover:bg-[#1e3f6a] dark:hover:bg-[#3b82f6] transition-all rounded-xl disabled:opacity-50 shadow-md shadow-[#275085]/10 dark:shadow-none"
                 >
                   {loading ? (
                     <Loader2 className="animate-spin w-4 h-4" />

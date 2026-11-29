@@ -21,6 +21,7 @@ import AIConnectionSection from '@/components/settings/AIConnectionSection';
 import { getFullVersionString } from '@/config/version';
 import { useDarkMode } from '@/context/DarkModeContext';
 import { useWideLayout } from '@/hooks/use-wide-layout';
+import { AI_PERSONALITY_COOKIE, getAIPersonality, type AIPersonality } from '@/lib/ai/personality';
 
 // Cookie utilities
 const setCookie = (name: string, value: string, days: number = 365) => {
@@ -119,31 +120,16 @@ export default function SettingsPage() {
     setCookie('showTestsInClassCards', checked.toString());
   };
 
-  type AIPersonality = 'default' | 'professional' | 'friendly' | 'candid' | 'quirky' | 'efficient' | 'nerdy' | 'cynical';
   const [aiPersonality, setAIPersonality] = useState<AIPersonality>(() => {
     if (typeof window !== 'undefined') {
-      const saved = getCookie('aiPersonality');
-      return (saved as AIPersonality) || 'default';
+      return getAIPersonality(getCookie(AI_PERSONALITY_COOKIE)).value;
     }
     return 'default';
   });
 
   const handlePersonalityChange = (value: AIPersonality) => {
     setAIPersonality(value);
-    setCookie('aiPersonality', value);
-  };
-
-  const [advancedAIMode, setAdvancedAIMode] = useState(() => {
-    if (typeof window !== 'undefined') {
-      const saved = getCookie('advancedAIMode');
-      return saved !== null ? saved === 'true' : false;
-    }
-    return false;
-  });
-
-  const handleToggleAdvancedAIMode = (checked: boolean) => {
-    setAdvancedAIMode(checked);
-    setCookie('advancedAIMode', checked.toString());
+    setCookie(AI_PERSONALITY_COOKIE, value);
   };
 
   useEffect(() => {
@@ -389,8 +375,6 @@ export default function SettingsPage() {
                 onToggleCalendarWidget={handleToggleCalendarWidget}
                 showTestsInClassCards={showTestsInClassCards}
                 onToggleTestsInClassCards={handleToggleTestsInClassCards}
-                advancedAIMode={advancedAIMode}
-                onToggleAdvancedAIMode={handleToggleAdvancedAIMode}
               />
               <div className="mt-20 border-b border-sky-100 dark:border-gray-800" />
             </section>

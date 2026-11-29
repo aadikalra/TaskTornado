@@ -6,6 +6,7 @@ import { format, addDays } from 'date-fns';
 import focusStyles from '@/components/HomeworkFormFocus.module.css';
 import { Label } from '@/components/ui/label';
 import { Input } from '@/components/ui/input';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/animate-ui/components/radix/checkbox';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -105,7 +106,24 @@ export const AddHomeworkModal = () => {
   const [isAutoFilling, setIsAutoFilling] = useState(false);
   const [entryMode, setEntryMode] = useState<HomeworkEntryMode>('normal');
   const modalRef = useRef<HTMLDivElement>(null);
+  const formRef = useRef<HTMLDivElement>(null);
+  const [formHeight, setFormHeight] = useState<number>();
   const [modalTop, setModalTop] = useState<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (!showAddHomework) {
+      setFormHeight(undefined);
+      return;
+    }
+    const form = formRef.current;
+    if (!form) return;
+
+    const measureForm = () => setFormHeight(form.offsetHeight);
+    measureForm();
+    const observer = new ResizeObserver(measureForm);
+    observer.observe(form);
+    return () => observer.disconnect();
+  }, [showAddHomework, addType, entryMode]);
 
   useLayoutEffect(() => {
     if (!showAddHomework) {
@@ -428,9 +446,44 @@ Return ONLY valid JSON, no explanation, no markdown.`,
             onValueChange={(value) => setEntryMode(value as HomeworkEntryMode)}
             className="flex flex-col flex-1 min-h-0 gap-0"
           >
-            <div className="flex items-center gap-2 px-6 py-4 border-b border-sky-100/80 dark:border-gray-800 shrink-0 bg-white dark:bg-gray-900">
+            <div className="flex items-center gap-2 px-4 py-4 sm:px-6 border-b border-sky-100/80 dark:border-gray-800 shrink-0 bg-white dark:bg-gray-900">
               <h2 id="homework-modal-title" className="flex-1 min-w-0 text-base font-bold text-sky-900 dark:text-white">
-                {addType === 'subtask' ? 'Add Subtask' : 'Add New Homework'}
+                <DropdownMenu modal={false}>
+                  <DropdownMenuTrigger disabled={isSaving} aria-label={addType === 'subtask' ? 'Add Subtask' : 'Add Homework'} className="group inline-flex min-h-9 items-center gap-1.5 rounded-lg px-1.5 text-left leading-tight motion-safe:transition-colors hover:bg-sky-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 data-[state=open]:bg-sky-50 max-[420px]:text-sm dark:hover:bg-sky-400/10 dark:data-[state=open]:bg-sky-400/10">
+                    <span aria-hidden="true">Add</span>
+                    <span aria-hidden="true" className="relative inline-flex overflow-y-clip text-sky-700 dark:text-sky-200">
+                      {([
+                        { value: 'homework', label: 'Homework', exit: '-translate-y-full' },
+                        { value: 'subtask', label: 'Subtask', exit: 'translate-y-full' },
+                      ] as const).map(({ value, label, exit }) => (
+                        <span
+                          key={value}
+                          className={`flex items-center gap-1 whitespace-nowrap motion-safe:transition-[translate,opacity] motion-safe:duration-200 ${addType === value ? 'translate-y-0 opacity-100' : `pointer-events-none absolute top-0 left-0 ${exit} opacity-0`}`}
+                        >
+                          {label}
+                          <HugeIcon name="ArrowDown01" size={14} className="shrink-0 text-sky-600 motion-safe:transition-transform group-data-[state=open]:rotate-180 dark:text-sky-400" />
+                        </span>
+                      ))}
+                    </span>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="start" sideOffset={6} aria-label="What would you like to add?" className="z-[110] min-w-44 rounded-xl border-sky-100 bg-white p-1.5 text-sky-900 shadow-lg dark:border-gray-700 dark:bg-gray-900 dark:text-sky-100 motion-reduce:data-[state=open]:animate-none motion-reduce:data-[state=closed]:animate-none">
+                    <DropdownMenuRadioGroup
+                      value={addType}
+                      onValueChange={value => {
+                        setAddType(value as typeof addType);
+                        setEntryMode('normal');
+                        setSaveError('');
+                      }}
+                    >
+                      <DropdownMenuRadioItem value="homework" className="min-h-9 cursor-pointer rounded-lg text-xs font-semibold focus:bg-sky-50 focus:text-sky-900 dark:focus:bg-sky-400/10 dark:focus:text-sky-100">
+                        New homework
+                      </DropdownMenuRadioItem>
+                      <DropdownMenuRadioItem value="subtask" className="min-h-9 cursor-pointer rounded-lg text-xs font-semibold focus:bg-sky-50 focus:text-sky-900 dark:focus:bg-sky-400/10 dark:focus:text-sky-100">
+                        Subtask
+                      </DropdownMenuRadioItem>
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               </h2>
               {addType === 'homework' && <TabsList aria-label="Homework entry mode" className="flex h-9 shrink-0 gap-0.5 rounded-lg bg-sky-50/90 dark:bg-gray-800/80 p-0.5 text-sky-500 dark:text-sky-400">
                 {([
@@ -468,25 +521,17 @@ Return ONLY valid JSON, no explanation, no markdown.`,
               </button>
             </div>
 
-            <div className="px-6 pt-4 pb-1 shrink-0">
-              <div role="group" aria-label="What would you like to add?" className="grid grid-cols-2 gap-1 rounded-xl bg-sky-50/90 dark:bg-gray-800/80 p-1">
-                {([{ value: 'homework', label: 'New homework' }, { value: 'subtask', label: 'Subtask' }] as const).map(option => (
-                  <button key={option.value} type="button" aria-pressed={addType === option.value} disabled={isSaving}
-                    onClick={() => { setAddType(option.value); setEntryMode('normal'); setSaveError(''); }}
-                    className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 disabled:opacity-50 ${addType === option.value ? 'bg-white dark:bg-gray-900 text-sky-900 dark:text-white shadow-xs' : 'text-sky-600 dark:text-sky-400 hover:text-sky-900 dark:hover:text-white'}`}>
-                    {option.label}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            <div className="flex-1 overflow-y-auto overscroll-contain">
+            <div
+              style={{ height: formHeight }}
+              className="min-h-0 shrink overflow-y-auto overscroll-contain motion-safe:transition-[height] motion-safe:duration-300 motion-safe:ease-out"
+            >
+              <div ref={formRef} key={`${addType}-${entryMode}`} className="motion-safe:animate-in motion-safe:fade-in-0 motion-safe:slide-in-from-bottom-1 motion-safe:duration-200">
               {addType === 'subtask' ? <div className="px-6 py-4 space-y-4">
                 <p className="text-xs leading-5 text-sky-700/75 dark:text-sky-300/70">Add a small step to homework you’ve already created.</p>
                 <div className="space-y-1.5">
                   <Label id="parent-homework-label" className="text-xs font-medium text-sky-700 dark:text-sky-300 ml-1">Existing homework<span className="text-red-500 ml-0.5">*</span></Label>
                   <Select value={parentHomeworkId} onValueChange={setParentHomeworkId} disabled={isSaving || homeworkLoading || !parentOptions.length}>
-                    <SelectTrigger aria-labelledby="parent-homework-label" className="w-full h-11 bg-white dark:bg-gray-900 border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl focus-visible:ring-2 focus-visible:ring-sky-400">
+                    <SelectTrigger aria-labelledby="parent-homework-label" className="w-full h-11 bg-white dark:bg-gray-900 border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl transition-colors focus-visible:ring-2 focus-visible:ring-sky-400">
                       <SelectValue placeholder={homeworkLoading ? 'Loading homework…' : 'Choose existing homework'}>{parentHomework?.title}</SelectValue>
                     </SelectTrigger>
                     <SelectContent position="popper" sideOffset={4} className={`${focusStyles.scope} w-[var(--radix-select-trigger-width)] bg-white dark:bg-gray-900 border-sky-100 dark:border-gray-800 rounded-xl shadow-xl p-1`}>
@@ -512,11 +557,6 @@ Return ONLY valid JSON, no explanation, no markdown.`,
                 {parentHomework && <p className="rounded-xl bg-sky-50/70 dark:bg-sky-500/5 px-3 py-2.5 text-xs leading-5 text-sky-700 dark:text-sky-300">This step will appear under <span className="font-semibold">{parentHomework.title}</span>.</p>}
               </div> : <>
               <TabsContent value="quick-fill" className="m-0 px-6 py-4">
-                <motion.div
-                  initial={{ opacity: 0, y: 7 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
                   <div className="mb-3 space-y-1">
                     <h3 className="text-sm font-semibold text-sky-900 dark:text-white">Quick Fill</h3>
                     <p className="text-xs leading-5 text-sky-600/70 dark:text-sky-400/70">
@@ -531,25 +571,13 @@ Return ONLY valid JSON, no explanation, no markdown.`,
                     isFilling={isAutoFilling}
                   />
 
-                </motion.div>
               </TabsContent>
 
               <TabsContent value="classroom" className="m-0 px-6 py-4">
-                <motion.div
-                  initial={{ opacity: 0, y: 7 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
                   <GoogleClassroomImport onImport={handleClassroomImport} />
-                </motion.div>
               </TabsContent>
 
               <TabsContent value="normal" className="m-0 px-6 py-4">
-                <motion.div
-                  initial={{ opacity: 0, y: 7 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.2, ease: [0.22, 1, 0.36, 1] }}
-                >
                   <div className="space-y-4">
                     {/* Title Input - Large & Prominent */}
                     <div className="space-y-1.5">
@@ -576,7 +604,7 @@ Return ONLY valid JSON, no explanation, no markdown.`,
                           value={newHomework.classId}
                           onValueChange={(value) => setNewHomework({ ...newHomework, classId: value })}
                         >
-                          <SelectTrigger hideIcon={Boolean(newHomework.classId)} className="[&_svg:not([class*='text-'])]:!text-sky-500 w-full h-10 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl hover:bg-sky-50/50 dark:hover:bg-sky-500/5 hover:border-sky-200 dark:hover:border-gray-700 focus-visible:ring-2 focus-visible:ring-[#ebf6b5]/40 focus-visible:border-[#d4e88e] transition-all outline-none">
+                          <SelectTrigger hideIcon={Boolean(newHomework.classId)} className="[&_svg:not([class*='text-'])]:!text-sky-500 w-full h-10 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl hover:bg-sky-50/50 dark:hover:bg-sky-500/5 hover:border-sky-200 dark:hover:border-gray-700 focus-visible:ring-2 focus-visible:ring-[#ebf6b5]/40 focus-visible:border-[#d4e88e] transition-colors outline-none">
                             <SelectValue placeholder="Class" className="min-w-0" />
                           </SelectTrigger>
                           <SelectContent className={`${focusStyles.scope} [&_svg:not([class*='text-'])]:!text-sky-500 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 rounded-xl shadow-xl shadow-sky-950/8 dark:shadow-black/50 p-1 min-w-48 max-w-[calc(100vw-2rem)]`} position="popper" sideOffset={4}>
@@ -606,7 +634,7 @@ Return ONLY valid JSON, no explanation, no markdown.`,
                           value={newHomework.priority}
                           onValueChange={(value) => setNewHomework({ ...newHomework, priority: value as Priority })}
                         >
-                          <SelectTrigger hideIcon={Boolean(newHomework.priority)} className="[&_svg:not([class*='text-'])]:!text-sky-500 w-full h-10 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl hover:bg-sky-50/50 dark:hover:bg-sky-500/5 hover:border-sky-200 dark:hover:border-gray-700 focus-visible:ring-2 focus-visible:ring-[#ebf6b5]/40 focus-visible:border-[#d4e88e] transition-all outline-none">
+                          <SelectTrigger hideIcon={Boolean(newHomework.priority)} className="[&_svg:not([class*='text-'])]:!text-sky-500 w-full h-10 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 text-sky-900 dark:text-sky-100 text-sm rounded-xl hover:bg-sky-50/50 dark:hover:bg-sky-500/5 hover:border-sky-200 dark:hover:border-gray-700 focus-visible:ring-2 focus-visible:ring-[#ebf6b5]/40 focus-visible:border-[#d4e88e] transition-colors outline-none">
                             <SelectValue placeholder="Priority" className="min-w-0" />
                           </SelectTrigger>
                           <SelectContent className={`${focusStyles.scope} [&_svg:not([class*='text-'])]:!text-sky-500 bg-white dark:bg-gray-900 border border-sky-100 dark:border-gray-800 rounded-xl shadow-xl shadow-sky-950/8 dark:shadow-black/50 p-1 min-w-[var(--radix-select-trigger-width)]`} position="popper" sideOffset={4}>
@@ -691,9 +719,9 @@ Return ONLY valid JSON, no explanation, no markdown.`,
                       )}
                     </div>
                   </div>
-                </motion.div>
               </TabsContent>
               </>}
+              </div>
             </div>
           </Tabs>
 

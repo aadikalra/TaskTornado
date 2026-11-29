@@ -2,10 +2,10 @@
 
 import * as React from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { X, Check, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { X, Check, AlertCircle, AlertTriangle, CalendarClock, Info } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
-export type ToastType = 'success' | 'error' | 'warning' | 'info';
+export type ToastType = 'success' | 'error' | 'warning' | 'info' | 'reminder';
 
 export interface Toast {
   id: string;
@@ -24,6 +24,7 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
   const [isExiting, setIsExiting] = React.useState(false);
   const [progress, setProgress] = React.useState(100);
   const duration = toast.duration || 4000;
+  const isReminder = toast.type === 'reminder';
 
   React.useEffect(() => {
     const startTime = Date.now();
@@ -35,7 +36,7 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
         requestAnimationFrame(animFrame);
       }
     };
-    const raf = requestAnimationFrame(animFrame);
+    const raf = isReminder ? null : requestAnimationFrame(animFrame);
 
     const timer = setTimeout(() => {
       setIsExiting(true);
@@ -44,9 +45,9 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
 
     return () => {
       clearTimeout(timer);
-      cancelAnimationFrame(raf);
+      if (raf !== null) cancelAnimationFrame(raf);
     };
-  }, [duration, toast.id, onDismiss]);
+  }, [duration, isReminder, toast.id, onDismiss]);
 
   const handleDismiss = () => {
     setIsExiting(true);
@@ -75,6 +76,11 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
           iconBg: 'bg-amber-500',
           progressColor: 'bg-amber-400',
           accentBorder: 'border-l-amber-500',
+        };
+      case 'reminder':
+        return {
+          icon: <CalendarClock className="h-4 w-4" />,
+          iconBg: 'text-sky-700 dark:text-sky-300',
         };
       case 'info':
       default:
@@ -106,14 +112,15 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
         'bg-white/90 dark:bg-zinc-900/90 backdrop-blur-xl',
         'border border-gray-200/60 dark:border-white/[0.08]',
         'shadow-[0_8px_30px_rgba(0,0,0,0.08)] dark:shadow-[0_8px_30px_rgba(0,0,0,0.3)]',
-        'w-[340px]',
+        isReminder ? 'w-[320px] max-w-[calc(100vw-2.5rem)]' : 'w-[340px]',
       )}
     >
       {/* Content */}
       <div className="flex items-start gap-3 px-4 py-3.5">
         {/* Icon */}
         <div className={cn(
-          'shrink-0 mt-0.5 flex items-center justify-center w-6 h-6 rounded-lg text-white',
+          'shrink-0 flex items-center justify-center',
+          isReminder ? 'size-5' : 'mt-0.5 size-6 rounded-lg text-white',
           config.iconBg,
         )}>
           {config.icon}
@@ -133,6 +140,7 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
 
         {/* Dismiss */}
         <button
+          aria-label="Dismiss notification"
           onClick={handleDismiss}
           className="shrink-0 mt-0.5 p-1 rounded-lg text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100/80 dark:hover:bg-white/[0.06] transition-all duration-150 active:scale-90"
         >
@@ -141,12 +149,14 @@ const ToastItem = ({ toast, onDismiss }: ToastItemProps) => {
       </div>
 
       {/* Progress bar */}
-      <div className="h-[2px] w-full bg-gray-100 dark:bg-white/[0.04]">
-        <div
-          className={cn('h-full transition-none', config.progressColor, 'opacity-60')}
-          style={{ width: `${progress}%` }}
-        />
-      </div>
+      {!isReminder && (
+        <div className="h-[2px] w-full bg-gray-100 dark:bg-white/[0.04]">
+          <div
+            className={cn('h-full transition-none', config.progressColor, 'opacity-60')}
+            style={{ width: `${progress}%` }}
+          />
+        </div>
+      )}
     </motion.div>
   );
 };

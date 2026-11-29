@@ -14,6 +14,8 @@ type FallbackEntry = {
 
 const fallbackQuota = new Map<string, FallbackEntry>();
 const fallbackBurst = new Map<string, { count: number; resetAt: number }>();
+const transcriptionBurst = new Map<string, { count: number; resetAt: number }>();
+const TRANSCRIPTION_BURST_LIMIT = 10;
 
 export function getFallbackAiUsage(userId: string) {
   const key = `${userId}:${new Date().toISOString().slice(0, 10)}`;
@@ -35,8 +37,35 @@ export type QuotaResult =
 
 export async function reserveAiBurst(
   userId: string,
-  accessToken?: string
+  accessToken?: string,
+  purpose: 'chat' | 'transcription' = 'chat'
 ): Promise<QuotaResult> {
+  if (purpose === 'transcription') {
+    const now = Date.now();
+    const current = transcriptionBurst.get(userId);
+    const entry =
+      !current || current.resetAt <= now
+        ? { count: 0, resetAt: now + 60_000 }
+        : current;
+
+    if (entry.count >= TRANSCRIPTION_BURST_LIMIT) {
+      return {
+        allowed: false,
+        remaining: 0,
+        source: 'fallback',
+        reason: 'Too many voice recordings in a minute. Wait a moment and try again.',
+      };
+    }
+
+    entry.count += 1;
+    transcriptionBurst.set(userId, entry);
+    return {
+      allowed: true,
+      remaining: TRANSCRIPTION_BURST_LIMIT - entry.count,
+      source: 'fallback',
+    };
+  }
+
   const supabase = await createClient(accessToken);
   const { data, error } = await supabase.rpc('reserve_ai_burst' as never);
 

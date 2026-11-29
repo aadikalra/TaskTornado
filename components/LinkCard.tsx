@@ -2,6 +2,7 @@
 
 import { useMemo } from 'react';
 import { cn } from '@/lib/utils';
+import { ResourcePreviewLink } from './ResourcePreviewLink';
 import {
   GoogleDocsIcon,
   GoogleSheetsIcon,
@@ -102,9 +103,12 @@ export function LinkCard({ url, title, className = '' }: LinkCardProps) {
       .join('');
   }, [title, domain, specialResource]);
 
+  const label = title || specialResource?.label || domain;
+
   return (
-    <a
+    <ResourcePreviewLink
       href={url.startsWith('http') ? url : `https://${url}`}
+      label={label}
       target="_blank"
       rel="noopener noreferrer"
       className={cn(
@@ -134,8 +138,8 @@ export function LinkCard({ url, title, className = '' }: LinkCardProps) {
         </div>
       </div>
       <span className="text-[10px] font-medium truncate max-w-[100px]">
-        {title || (specialResource ? specialResource.label : domain)}
+        {label}
       </span>
-    </a>
+    </ResourcePreviewLink>
   );
 }

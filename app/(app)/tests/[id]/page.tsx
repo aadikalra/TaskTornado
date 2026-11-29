@@ -1,5 +1,7 @@
 'use client';
 
+import { ResourcePreviewLink } from '@/components/ResourcePreviewLink';
+
 import { useParams } from 'next/navigation';
 import { useClassContext } from '@/context/ClassContext';
 import { useTestContext } from '@/context/TestContext';
@@ -10,6 +12,7 @@ import Link from 'next/link';
 import { iconMap } from '@/lib/icon-map';
 import { motion } from 'framer-motion';
 import { parseCalendarDate } from '@/lib/dateUtils';
+import { normalizeStudyMaterialUrl, parseSingleStudyMaterial } from '@/lib/utils/study-materials';
 
 const CLASS_COLORS = ['#DC2626', '#2563EB', '#D97706', '#16A34A', '#7C3AED', '#DB2777', '#0D9488', '#475569'];
 
@@ -252,15 +255,22 @@ export default function TestDetailPage() {
 
                 <div className="space-y-2">
                   {test.studyMaterials.map((material, index) => {
-                    const url = typeof material === 'string' ? material : material.url;
-                    const title = (typeof material === 'object' && material.title)
-                      ? material.title
-                      : `Study Material ${index + 1}`;
+                    const parsed = parseSingleStudyMaterial(material);
+                    if (!parsed) return null;
+                    const url = normalizeStudyMaterialUrl(parsed.url);
+                    let fallbackHost = '';
+                    try {
+                      fallbackHost = new URL(url).hostname.replace(/^www\./, '');
+                    } catch {
+                      fallbackHost = parsed.url;
+                    }
+                    const title = parsed.title || fallbackHost || `Study Material ${index + 1}`;
 
                     return (
-                      <a
+                      <ResourcePreviewLink
                         key={index}
                         href={url}
+                        label={title}
                         target="_blank"
                         rel="noopener noreferrer"
                         className="flex items-center gap-3 p-3 rounded-xl bg-sky-50/50 dark:bg-gray-800/30 border border-sky-100/60 dark:border-gray-700/40 hover:border-sky-300 dark:hover:border-sky-700 transition-colors group"
@@ -272,7 +282,7 @@ export default function TestDetailPage() {
                           {title}
                         </span>
                         <ExternalLink className="h-3.5 w-3.5 text-sky-400/40 group-hover:text-sky-500 transition-colors shrink-0" />
-                      </a>
+                      </ResourcePreviewLink>
                     );
                   })}
                 </div>

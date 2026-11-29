@@ -1,5 +1,7 @@
 'use client';
 
+import { ResourcePreviewLink } from '@/components/ResourcePreviewLink';
+
 import { useParams } from 'next/navigation';
 import { useClassContext, type Class } from '@/context/ClassContext';
 import { useHomeworkContext, type Homework } from '@/context/HomeworkContext';
@@ -232,9 +234,10 @@ export default function HomeworkDetailPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   {homework.links.map((link) => (
-                    <a
+                    <ResourcePreviewLink
                       key={link.id}
                       href={link.url}
+                      label={link.title || 'Attached Link'}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="group flex items-center justify-between p-3 bg-sky-50/50 dark:bg-gray-800/40 border border-sky-100 dark:border-gray-700/50 rounded-2xl hover:border-sky-300 dark:hover:border-sky-500 hover:bg-white dark:hover:bg-gray-800 transition-all"
@@ -253,7 +256,7 @@ export default function HomeworkDetailPage() {
                         </div>
                       </div>
                       <ExternalLink className="h-3 w-3 text-sky-300 group-hover:text-sky-500 transition-colors shrink-0" />
-                    </a>
+                    </ResourcePreviewLink>
                   ))}
                 </div>
               </div>

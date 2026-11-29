@@ -13,6 +13,7 @@ interface VoiceCallbacks {
   onAnalyser(analyser: AnalyserNode | null): void;
   onError(message: string): void;
   onRecording?(hasRecording: boolean): void;
+  retryMessage?: string;
 }
 
 export function browserVoiceEnvironment(): VoiceEnvironment {
@@ -33,9 +34,12 @@ export function browserVoiceEnvironment(): VoiceEnvironment {
       form.append('audio', audio, `ramble.${extension}`);
       const response = await fetch('/api/ai/transcribe', { method: 'POST', body: form, signal });
       const data = await response.json().catch(() => null);
-      if (!response.ok) throw new Error(response.status === 401
-        ? 'Sign in again to transcribe your ramble.'
-        : data?.error || 'Couldn’t transcribe your ramble. Try again.');
+      if (!response.ok) {
+        if (response.status === 401) throw new Error('Sign in again to transcribe your ramble.');
+        const details = typeof data?.details === 'string' && data.details.trim() ? data.details.trim() : '';
+        const errText = typeof data?.error === 'string' && data.error.trim() ? data.error.trim() : '';
+        throw new Error(details || errText || 'Couldn’t transcribe your audio. Try again.');
+      }
       if (typeof data?.text !== 'string' || !data.text.trim()) throw new Error('No speech heard. Try another ramble.');
       return data.text.trim();
     },
@@ -172,9 +176,40 @@ export class QuickFillVoice {
       this.clearPendingStop();
     } catch (error) {
       if (this.disposed || generation !== this.generation) return;
-      this.fail(new Error(`${error instanceof Error ? error.message : 'Couldn’t transcribe your ramble.'} Your recording is saved; press Fill details to retry.`));
+      const base = (error instanceof Error ? error.message : 'Couldn’t transcribe your ramble.').trim();
+      const retrySuffix = this.callbacks.retryMessage === undefined
+        ? 'Your recording is saved; press Fill details to retry.'
+        : this.callbacks.retryMessage.trim();
+      const normalizedBase = retrySuffix && !/[.!?]$/.test(base) ? `${base}.` : base;
+      const fullMessage = retrySuffix ? `${normalizedBase} ${retrySuffix}` : base;
+      this.fail(new Error(fullMessage));
     } finally {
       if (this.transcription === controller) this.transcription = null;
+    }
+  }
+
+  cancel() {
+    ++this.generation;
+    this.transcription?.abort();
+    this.transcription = null;
+    this.releaseMicrophone();
+    this.recording = null;
+    this.chunks = [];
+    if (!this.disposed) {
+      this.callbacks.onRecording?.(false);
+      this.callbacks.onError('');
+      this.callbacks.onStatus('idle');
+    }
+    this.resolveStop?.(this.prefix);
+    this.clearPendingStop();
+  }
+
+  clearRecording() {
+    this.recording = null;
+    this.chunks = [];
+    if (!this.disposed) {
+      this.callbacks.onRecording?.(false);
+      this.callbacks.onError('');
     }
   }
 
