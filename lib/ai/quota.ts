@@ -1,6 +1,6 @@
 import {
   AI_DAILY_ALLOWANCE_ENABLED,
-  AI_PLAN_LIMITS,
+  getAiLimits,
   type AiAction,
   type ServerPlanTier,
 } from '@/lib/ai/config';
@@ -128,10 +128,11 @@ export async function reserveAiBurst(
 function reserveFallback(
   userId: string,
   action: AiAction,
-  tier: ServerPlanTier
+  tier: ServerPlanTier,
+  email?: string | null
 ): QuotaResult {
   const now = Date.now();
-  const limits = AI_PLAN_LIMITS[tier];
+  const limits = getAiLimits(tier, email);
   const key = `${userId}:${new Date().toISOString().slice(0, 10)}`;
   const current = fallbackQuota.get(key);
   const entry =
@@ -171,12 +172,13 @@ export async function reserveAiQuota(
   userId: string,
   action: AiAction,
   tier: ServerPlanTier = 'free',
-  accessToken?: string
+  accessToken?: string,
+  email?: string | null
 ): Promise<QuotaResult> {
   if (!AI_DAILY_ALLOWANCE_ENABLED) {
     return { allowed: true, remaining: null, source: 'demo' };
   }
-  const limits = AI_PLAN_LIMITS[tier];
+  const limits = getAiLimits(tier, email);
   const supabase = await createClient(accessToken);
   const { data, error } = await supabase.rpc('reserve_ai_quota' as never, {
     p_action: action,
@@ -217,7 +219,7 @@ export async function reserveAiQuota(
 
   // Keep local/pre-migration development usable without weakening production.
   console.warn('AI quota database function unavailable; using safe fallback.');
-  return reserveFallback(userId, action, tier);
+  return reserveFallback(userId, action, tier, email);
 }
 
 export async function recordAiUsage(

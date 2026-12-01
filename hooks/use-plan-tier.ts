@@ -1,5 +1,7 @@
 import { getCurrentLimits } from '@/lib/planTier';
+import { useAuth } from '@/context/AuthContext';
 
 export function usePlanTier() {
-    return { tier: 'free' as const, label: 'Free', limits: getCurrentLimits(), isFree: true };
+    const { user } = useAuth();
+    return { tier: 'free' as const, label: 'Free', limits: getCurrentLimits(user?.email), isFree: true };
 }

@@ -62,7 +62,8 @@ export async function authorizeAiAction(
     access.user.id,
     action,
     tier,
-    access.accessToken
+    access.accessToken,
+    access.user.email
   );
   if (!quota.allowed) {
     return {

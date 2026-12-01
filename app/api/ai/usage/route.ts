@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { guardAuthenticatedRequest } from '@/lib/api/request-guard';
 import {
   AI_DAILY_ALLOWANCE_ENABLED,
-  AI_PLAN_LIMITS,
+  getAiLimits,
   type AiAction,
 } from '@/lib/ai/config';
 import { getFallbackAiUsage } from '@/lib/ai/quota';
@@ -43,7 +43,7 @@ export async function GET(request: NextRequest) {
   } catch {
     return NextResponse.json({ error: 'AI settings could not be loaded.' }, { status: 503 });
   }
-  const limits = AI_PLAN_LIMITS[tier];
+  const limits = getAiLimits(tier, access.user.email);
   const today = new Date().toISOString().slice(0, 10);
 
   const { data, error } = await supabaseAdmin

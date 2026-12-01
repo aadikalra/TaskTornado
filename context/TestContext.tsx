@@ -8,7 +8,7 @@ import { useAuth } from './AuthContext';
 import { db } from '@/lib/supabase/db';
 import { supabase } from '@/lib/supabase/client';
 import { Database } from '@/types/database.types';
-import { getPlanTier, TIER_LIMITS } from '@/lib/planTier';
+import { getCurrentLimits } from '@/lib/planTier';
 import { formatCalendarDate, parseCalendarDate } from '@/lib/dateUtils';
 import {
   normalizeStudyMaterialUrl,
@@ -144,8 +144,7 @@ const TestProviderState = ({ children, initialTests }: TestProviderProps) => {
 
   const addTest = async (classId: string, title: string, testDate: Date, testType: TestType, options: any = {}) => {
     if (!user) throw new Error('User not authenticated');
-    const tier = getPlanTier();
-    const limits = TIER_LIMITS[tier];
+    const limits = getCurrentLimits(user.email);
     if (limits.activeTests !== Infinity) {
       const activeTestCount = tests.filter(t => ['upcoming', 'preparing', 'not_started', 'in_progress'].includes(t.status)).length;
       if (activeTestCount >= limits.activeTests) {

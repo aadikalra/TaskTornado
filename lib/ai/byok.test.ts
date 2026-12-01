@@ -7,7 +7,7 @@ import { encryptAiKey, decryptAiKey, hasAiKeyEncryption } from './key-encryption
 // @ts-expect-error Node's type-stripping runner requires the source extension.
 import { completeWithPersonalKey, ProviderRequestError } from './provider-client.ts';
 // @ts-expect-error Node's type-stripping runner requires the source extension.
-import { FREE_LIMITS, getPlanTier } from '../planTier.ts';
+import { FREE_LIMITS, getCurrentLimits, getPlanTier } from '../planTier.ts';
 import type { AiProvider } from './providers';
 
 test('keys are encrypted with random IVs and bound to an account and provider', () => {
@@ -120,5 +120,22 @@ test('legacy paid cookies cannot change the free plan or storage limits', () => 
   } finally {
     if (previous) Object.defineProperty(globalThis, 'document', previous);
     else Reflect.deleteProperty(globalThis, 'document');
+  }
+});
+
+test('account overrides apply only to Aadi and preserve unrelated free limits', () => {
+  for (const email of ['aadikalra.work@gmail.com', ' AADIKALRA.WORK@gmail.com ']) {
+    const limits = getCurrentLimits(email);
+    assert.equal(limits.activeTests, 15);
+    assert.equal(limits.aiQuickPerDay, 40);
+    assert.equal(limits.aiDeepPerDay, 16);
+    assert.equal(limits.aiQuizGenPerDay, 6);
+    assert.equal(limits.aiFlashcardGenPerDay, 6);
+    assert.equal(limits.translationsPerDay, 10);
+    assert.equal(limits.homeworkEntries, FREE_LIMITS.homeworkEntries);
+    assert.equal(limits.translationMaxChars, FREE_LIMITS.translationMaxChars);
+  }
+  for (const email of [undefined, null, '', 'other@gmail.com', 'aadikalra.work+other@gmail.com']) {
+    assert.deepEqual(getCurrentLimits(email), FREE_LIMITS);
   }
 });

@@ -1,3 +1,5 @@
+import { getAccountAiLimitMultiplier } from '@/lib/planTier';
+
 export type AiAction =
   | 'quick'
   | 'tutor'
@@ -24,6 +26,15 @@ export const AI_PLAN_LIMITS = {
     combined: 25,
   }
 } as const;
+
+export function getAiLimits(tier: ServerPlanTier = 'free', email?: string | null): Record<AiAction | 'combined', number> {
+  const limits = AI_PLAN_LIMITS[tier];
+  const multiplier = getAccountAiLimitMultiplier(email);
+  if (multiplier === 1) return limits;
+  return Object.fromEntries(
+    Object.entries(limits).map(([action, limit]) => [action, limit * multiplier])
+  ) as Record<AiAction | 'combined', number>;
+}
 
 export const AI_MODEL_ROUTES: Record<AiAction, readonly string[]> = {
   quick: [

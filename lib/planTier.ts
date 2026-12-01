@@ -1,4 +1,4 @@
-// One free plan. Legacy cookies and auth metadata cannot raise these limits.
+// One free plan with explicit account overrides. Cookies and auth metadata cannot raise limits.
 export type PlanTier = 'free';
 
 export function getPlanTier(): PlanTier { return 'free'; }
@@ -48,5 +48,25 @@ export const FREE_LIMITS = {
         smartAlerts: false,
     } as const;
 export const TIER_LIMITS = { free: FREE_LIMITS } as const;
-export function getCurrentLimits() { return FREE_LIMITS; }
+
+// Server callers must use the authenticated user's email, never request input or user_metadata.
+export function getAccountAiLimitMultiplier(email?: string | null): number {
+    return email?.trim().toLowerCase() === 'aadikalra.work@gmail.com' ? 2 : 1;
+}
+
+const ACCOUNT_LIMITS = {
+    ...FREE_LIMITS,
+    activeTests: 15,
+    aiQuickPerDay: FREE_LIMITS.aiQuickPerDay * 2,
+    aiDeepPerDay: FREE_LIMITS.aiDeepPerDay * 2,
+    aiCloudPerDay: FREE_LIMITS.aiCloudPerDay * 2,
+    aiQuizGenPerDay: FREE_LIMITS.aiQuizGenPerDay * 2,
+    aiFlashcardGenPerDay: FREE_LIMITS.aiFlashcardGenPerDay * 2,
+    translationsPerDay: FREE_LIMITS.translationsPerDay * 2,
+    guardianAIChatPerDay: FREE_LIMITS.guardianAIChatPerDay * 2,
+};
+
+export function getCurrentLimits(email?: string | null) {
+    return getAccountAiLimitMultiplier(email) === 2 ? ACCOUNT_LIMITS : FREE_LIMITS;
+}
 export function getTierLabel(_tier: PlanTier): string { return 'Free'; }

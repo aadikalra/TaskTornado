@@ -11,7 +11,7 @@ import { Toaster, toast } from 'sonner';
 import { useAuth } from '@/context/AuthContext';
 import { useRouter } from 'next/navigation';
 import Cookies from 'js-cookie';
-import { getPlanTier, TIER_LIMITS } from '@/lib/planTier';
+import { getCurrentLimits } from '@/lib/planTier';
 import { useAiConnection } from '@/hooks/use-ai-connection';
 import { AI_DAILY_ALLOWANCE_ENABLED } from '@/lib/ai/config';
 import { useUpgrade } from '@/context/UpgradeContext';
@@ -173,9 +173,9 @@ export default function TranslatePage() {
     const { handlePlanLimitError } = useUpgrade();
 
     // ─── Plan tier limits ───────────────────────────────────────────────
-    const tier = getPlanTier();
+    const accountLimits = getCurrentLimits(user?.email);
     const { usingOwnKey } = useAiConnection();
-    const limits = usingOwnKey ? { ...TIER_LIMITS[tier], translationsPerDay: Infinity, translationMaxChars: 10_000, translationContextExplanation: true } : TIER_LIMITS[tier];
+    const limits = usingOwnKey ? { ...accountLimits, translationsPerDay: Infinity, translationMaxChars: 10_000, translationContextExplanation: true } : accountLimits;
     const MAX_CHARS = limits.translationMaxChars;
 
     const [sourceLanguage, setSourceLanguage] = useState('en');
