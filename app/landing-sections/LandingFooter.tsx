@@ -23,6 +23,7 @@ const footerLinks = [
         title: 'Resources',
         links: [
             { name: 'AI Guidelines', href: '/ai-guidelines' },
+            { name: 'Developer API', href: '/developers' },
             { name: 'Changelog', href: '/changelog' },
             { name: 'Tutorials', href: '/tutorials' },
             { name: 'Blog', href: '/blog' },

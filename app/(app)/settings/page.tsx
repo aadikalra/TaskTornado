@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
-import { User, Zap, Accessibility, Database, Globe, Users, Lock, Shield, ArrowUp, KeyRound } from 'lucide-react';
+import { User, Zap, Accessibility, Database, Globe, Users, Lock, Shield, ArrowUp, KeyRound, Plug } from 'lucide-react';
 import { Facehash } from 'facehash';
 import { Tooltip, TooltipTrigger, TooltipContent, TooltipProvider } from '@/components/ui/tooltip';
 import { motion } from 'framer-motion';
@@ -18,6 +18,7 @@ import {
 } from '@/components/settings';
 import GoogleClassroomSection from '@/components/settings/GoogleClassroomSection';
 import AIConnectionSection from '@/components/settings/AIConnectionSection';
+import IntegrationsSection from '@/components/settings/integrations/IntegrationsSection';
 import { getFullVersionString } from '@/config/version';
 import { useDarkMode } from '@/context/DarkModeContext';
 import { useWideLayout } from '@/hooks/use-wide-layout';
@@ -41,7 +42,7 @@ const getCookie = (name: string): string | null => {
   return null;
 };
 
-type SettingTab = 'ai' | 'preferences' | 'guardian' | 'classroom' | 'accessibility' | 'data' | 'account';
+type SettingTab = 'ai' | 'integrations' | 'preferences' | 'guardian' | 'classroom' | 'accessibility' | 'data' | 'account';
 
 export default function SettingsPage() {
   const { authenticated } = useRequireAuth();
@@ -51,7 +52,7 @@ export default function SettingsPage() {
   const [activeTab, setActiveTab] = useState<SettingTab>(() => {
     if (typeof window !== 'undefined') {
       const hash = window.location.hash.replace('#', '') as SettingTab;
-      if (['ai', 'preferences', 'guardian', 'classroom', 'accessibility', 'data', 'account'].includes(hash)) {
+      if (['ai', 'integrations', 'preferences', 'guardian', 'classroom', 'accessibility', 'data', 'account'].includes(hash)) {
         return hash;
       }
     }
@@ -174,7 +175,7 @@ export default function SettingsPage() {
     const observer = new IntersectionObserver(handleIntersection, observerOptions);
     const sections = isGuardian
       ? ['ai', 'accessibility', 'account']
-      : ['ai', 'preferences', 'guardian', 'classroom', 'accessibility', 'data', 'account'];
+      : ['ai', 'integrations', 'preferences', 'guardian', 'classroom', 'accessibility', 'data', 'account'];
     sections.forEach((id) => {
       const el = document.getElementById(id);
       if (el) observer.observe(el);
@@ -258,6 +259,7 @@ export default function SettingsPage() {
     ]
     : [
       { id: 'ai', label: 'AI Connection', icon: KeyRound },
+      { id: 'integrations', label: 'Integrations & API', icon: Plug },
       { id: 'preferences', label: 'Preferences', icon: Zap },
       { id: 'guardian', label: 'Guardian Access', icon: Users },
       { id: 'classroom', label: 'Google Classroom', icon: Globe },
@@ -359,6 +361,17 @@ export default function SettingsPage() {
             <AIConnectionSection />
             <div className="mt-20 border-b border-sky-100 dark:border-gray-800" />
           </section>
+
+          {/* Integrations & Autonomous Agent API (students only) */}
+          {!isGuardian && (
+            <section id="integrations" className="scroll-mt-36 mb-20">
+              <h2 className="text-2xl lg:text-3xl font-bold text-sky-500 dark:text-sky-400 tracking-tight mb-6">
+                Integrations &amp; API
+              </h2>
+              <IntegrationsSection />
+              <div className="mt-20 border-b border-sky-100 dark:border-gray-800" />
+            </section>
+          )}
 
           {/* Preferences (students only) */}
           {!isGuardian && (

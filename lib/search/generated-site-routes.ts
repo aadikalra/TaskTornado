@@ -375,6 +375,25 @@ export const GENERATED_SITE_SEARCH_ROUTES = [
         ]
     },
     {
+        "title": "Developer & Agent API",
+        "href": "/developers",
+        "description": "REST API v1, MCP server, OAuth 2.1, and autonomous agent docs",
+        "icon": "Star",
+        "category": "About",
+        "keywords": [
+            "developer & agent api",
+            "about",
+            "developers",
+            "api",
+            "mcp",
+            "oauth",
+            "webhooks",
+            "agent",
+            "chatgpt",
+            "openapi"
+        ]
+    },
+    {
         "title": "Features",
         "href": "/features",
         "description": "Open the Features page",
@@ -978,5 +997,6 @@ export const GENERATED_SEARCH_EXCLUDED_ROUTES = [
     "/hash/eyes",
     "/images",
     "/mail",
+    "/oauth/authorize",
     "/signup-old"
 ] as const;

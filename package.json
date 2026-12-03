@@ -12,7 +12,9 @@
     "build:analyze": "ANALYZE=true next build",
     "start": "next start",
     "lint": "next lint",
-    "test:ai": "node --experimental-strip-types --experimental-vm-modules --test lib/ai/byok.test.ts lib/ai/request-flow.test.mjs lib/ai/transcription.test.ts lib/ai/assignment-management.test.ts"
+    "test:ai": "node --experimental-strip-types --experimental-vm-modules --test lib/ai/byok.test.ts lib/ai/request-flow.test.mjs lib/ai/transcription.test.ts lib/ai/assignment-management.test.ts",
+    "test:integrations": "node --experimental-strip-types --experimental-vm-modules --test lib/integrations/__tests__/*.test.ts",
+    "test:all": "node --experimental-strip-types --experimental-vm-modules --test lib/*.test.ts lib/*/*.test.ts lib/*/*.test.mjs lib/integrations/__tests__/*.test.ts"
   },
   "dependencies": {
     "@ai-sdk/google": "^2.0.43",

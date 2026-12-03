@@ -39,41 +39,196 @@ export type Database = {
   }
   public: {
     Tables: {
+      calendar_events: {
+        Row: {
+          all_day: boolean
+          class_id: string | null
+          color: string | null
+          created_at: string
+          description: string | null
+          end_at: string | null
+          end_date: string | null
+          end_time: string | null
+          event_type: string
+          external_account_id: string | null
+          external_id: string | null
+          external_updated_at: string | null
+          external_url: string | null
+          id: string
+          last_synced_at: string | null
+          location: string | null
+          personal_notes: string | null
+          source_provider: string
+          start_at: string
+          start_date: string
+          start_time: string | null
+          sync_status: string
+          timezone: string
+          title: string
+          updated_at: string
+          user_id: string
+          version: number
+        }
+        Insert: {
+          all_day?: boolean
+          class_id?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          end_at?: string | null
+          end_date?: string | null
+          end_time?: string | null
+          event_type?: string
+          external_account_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
+          id?: string
+          last_synced_at?: string | null
+          location?: string | null
+          personal_notes?: string | null
+          source_provider?: string
+          start_at: string
+          start_date: string
+          start_time?: string | null
+          sync_status?: string
+          timezone?: string
+          title: string
+          updated_at?: string
+          user_id: string
+          version?: number
+        }
+        Update: {
+          all_day?: boolean
+          class_id?: string | null
+          color?: string | null
+          created_at?: string
+          description?: string | null
+          end_at?: string | null
+          end_date?: string | null
+          end_time?: string | null
+          event_type?: string
+          external_account_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
+          id?: string
+          last_synced_at?: string | null
+          location?: string | null
+          personal_notes?: string | null
+          source_provider?: string
+          start_at?: string
+          start_date?: string
+          start_time?: string | null
+          sync_status?: string
+          timezone?: string
+          title?: string
+          updated_at?: string
+          user_id?: string
+          version?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "calendar_events_class_id_fkey"
+            columns: ["class_id"]
+            isOneToOne: false
+            referencedRelation: "classes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       classes: {
         Row: {
           color: string | null
           created_at: string
+          external_account_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade?: number | null
           grade_data?: Json | null
           icon: string | null
           id: string
+          last_synced_at?: string | null
           name: string
+          source_provider?: string
+          sync_status?: string
           target_grade?: string | null
           updated_at: string | null
           user_id: string
+          version?: number
         }
         Insert: {
           color?: string | null
           created_at?: string
+          external_account_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade?: number | null
           grade_data?: Json | null
           icon?: string | null
           id?: string
+          last_synced_at?: string | null
           name: string
+          source_provider?: string
+          sync_status?: string
           target_grade?: string | null
           updated_at?: string | null
           user_id: string
+          version?: number
         }
         Update: {
           color?: string | null
           created_at?: string
+          external_account_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade?: number | null
           grade_data?: Json | null
           icon?: string | null
           id?: string
+          last_synced_at?: string | null
           name?: string
+          source_provider?: string
+          sync_status?: string
           target_grade?: string | null
           updated_at?: string | null
+          user_id?: string
+          version?: number
+        }
+        Relationships: []
+      }
+      classroom_collaborations: {
+        Row: {
+          class_id: string
+          created_at: string
+        }
+        Insert: {
+          class_id: string
+          created_at?: string
+        }
+        Update: {
+          class_id?: string
+          created_at?: string
+        }
+        Relationships: []
+      }
+      classroom_members: {
+        Row: {
+          class_id: string
+          joined_at: string
+          user_id: string
+        }
+        Insert: {
+          class_id: string
+          joined_at?: string
+          user_id: string
+        }
+        Update: {
+          class_id?: string
+          joined_at?: string
           user_id?: string
         }
         Relationships: []
@@ -784,67 +939,124 @@ export type Database = {
       }
       homework: {
         Row: {
+          assignment_type?: string
           class_id: string
           completed: boolean | null
+          completed_at?: string | null
           created_at: string
           description: string | null
           due_date: string
+          due_date_local?: string | null
+          due_date_only?: boolean
+          due_time_local?: string | null
+          due_timezone?: string | null
+          estimated_minutes?: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_submission_status?: string
+          external_updated_at?: string | null
+          external_url?: string | null
           id: string
           is_recurring_instance: boolean | null
+          last_synced_at?: string | null
           links: Database["public"]["CompositeTypes"]["homework_link"][] | null
           parent_recurring_id: string | null
+          personal_notes?: string | null
           pinned: boolean
           priority: string
           recurring_end_date: string | null
           recurring_frequency: string | null
           recurring_id: string | null
           recurring_max_occurrences: number | null
+          source_provider?: string
           subtasks: Json
+          sync_status?: string
           title: string
           updated_at: string | null
           user_id: string
+          user_modified_at?: string | null
+          version?: number
         }
         Insert: {
+          assignment_type?: string
           class_id: string
           completed?: boolean | null
+          completed_at?: string | null
           created_at?: string
           description?: string | null
           due_date: string
+          due_date_local?: string | null
+          due_date_only?: boolean
+          due_time_local?: string | null
+          due_timezone?: string | null
+          estimated_minutes?: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_submission_status?: string
+          external_updated_at?: string | null
+          external_url?: string | null
           id?: string
           is_recurring_instance?: boolean | null
+          last_synced_at?: string | null
           links?: Database["public"]["CompositeTypes"]["homework_link"][] | null
           parent_recurring_id?: string | null
+          personal_notes?: string | null
           pinned?: boolean
           priority?: string
           recurring_end_date?: string | null
           recurring_frequency?: string | null
           recurring_id?: string | null
           recurring_max_occurrences?: number | null
+          source_provider?: string
           subtasks?: Json
+          sync_status?: string
           title: string
           updated_at?: string | null
           user_id: string
+          user_modified_at?: string | null
+          version?: number
         }
         Update: {
+          assignment_type?: string
           class_id?: string
           completed?: boolean | null
+          completed_at?: string | null
           created_at?: string
           description?: string | null
           due_date?: string
+          due_date_local?: string | null
+          due_date_only?: boolean
+          due_time_local?: string | null
+          due_timezone?: string | null
+          estimated_minutes?: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_submission_status?: string
+          external_updated_at?: string | null
+          external_url?: string | null
           id?: string
           is_recurring_instance?: boolean | null
+          last_synced_at?: string | null
           links?: Database["public"]["CompositeTypes"]["homework_link"][] | null
           parent_recurring_id?: string | null
+          personal_notes?: string | null
           pinned?: boolean
           priority?: string
           recurring_end_date?: string | null
           recurring_frequency?: string | null
           recurring_id?: string | null
           recurring_max_occurrences?: number | null
+          source_provider?: string
           subtasks?: Json
+          sync_status?: string
           title?: string
           updated_at?: string | null
           user_id?: string
+          user_modified_at?: string | null
+          version?: number
         }
         Relationships: [
           {
@@ -855,6 +1067,312 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      integration_activity_log: {
+        Row: {
+          channel: string
+          created_at: string
+          credential_id: string | null
+          id: string
+          integration_name: string
+          operation: string
+          resource_id: string | null
+          resource_title: string | null
+          resource_type: string
+          reversible: boolean
+          summary: string
+          undo_payload: Json | null
+          undone_at: string | null
+          user_id: string
+        }
+        Insert: {
+          channel?: string
+          created_at?: string
+          credential_id?: string | null
+          id?: string
+          integration_name: string
+          operation: string
+          resource_id?: string | null
+          resource_title?: string | null
+          resource_type: string
+          reversible?: boolean
+          summary: string
+          undo_payload?: Json | null
+          undone_at?: string | null
+          user_id: string
+        }
+        Update: {
+          channel?: string
+          created_at?: string
+          credential_id?: string | null
+          id?: string
+          integration_name?: string
+          operation?: string
+          resource_id?: string | null
+          resource_title?: string | null
+          resource_type?: string
+          reversible?: boolean
+          summary?: string
+          undo_payload?: Json | null
+          undone_at?: string | null
+          user_id?: string
+        }
+        Relationships: []
+      }
+      integration_change_log: {
+        Row: {
+          actor_type: string
+          changed_fields: string[]
+          credential_id: string | null
+          occurred_at: string
+          operation: string
+          resource_id: string
+          resource_type: string
+          resource_version: number
+          seq: number
+          summary: Json
+          user_id: string
+        }
+        Insert: {
+          actor_type?: string
+          changed_fields?: string[]
+          credential_id?: string | null
+          occurred_at?: string
+          operation: string
+          resource_id: string
+          resource_type: string
+          resource_version?: number
+          seq?: number
+          summary?: Json
+          user_id: string
+        }
+        Update: {
+          actor_type?: string
+          changed_fields?: string[]
+          credential_id?: string | null
+          occurred_at?: string
+          operation?: string
+          resource_id?: string
+          resource_type?: string
+          resource_version?: number
+          seq?: number
+          summary?: Json
+          user_id?: string
+        }
+        Relationships: []
+      }
+      integration_credentials: {
+        Row: {
+          created_at: string
+          credential_type: string
+          description: string | null
+          expires_at: string | null
+          id: string
+          last_used_at: string | null
+          last_used_ip_hash: string | null
+          name: string
+          oauth_client_id: string | null
+          preset: string
+          resource_audience: string | null
+          revoked_at: string | null
+          scopes: string[]
+          token_hash: string
+          token_prefix: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credential_type: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          last_used_ip_hash?: string | null
+          name: string
+          oauth_client_id?: string | null
+          preset?: string
+          resource_audience?: string | null
+          revoked_at?: string | null
+          scopes: string[]
+          token_hash: string
+          token_prefix: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credential_type?: string
+          description?: string | null
+          expires_at?: string | null
+          id?: string
+          last_used_at?: string | null
+          last_used_ip_hash?: string | null
+          name?: string
+          oauth_client_id?: string | null
+          preset?: string
+          resource_audience?: string | null
+          revoked_at?: string | null
+          scopes?: string[]
+          token_hash?: string
+          token_prefix?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      integration_idempotency_keys: {
+        Row: {
+          created_at: string
+          credential_id: string | null
+          expires_at: string
+          id: string
+          idempotency_key: string
+          method: string
+          path: string
+          request_hash: string
+          response_body: Json
+          status_code: number
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credential_id?: string | null
+          expires_at?: string
+          id?: string
+          idempotency_key: string
+          method: string
+          path: string
+          request_hash: string
+          response_body: Json
+          status_code: number
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credential_id?: string | null
+          expires_at?: string
+          id?: string
+          idempotency_key?: string
+          method?: string
+          path?: string
+          request_hash: string
+          response_body?: Json
+          status_code?: number
+          user_id?: string
+        }
+        Relationships: []
+      }
+      integration_rate_limits: {
+        Row: {
+          bucket: string
+          request_count: number
+          window_start: string
+        }
+        Insert: {
+          bucket: string
+          request_count?: number
+          window_start: string
+        }
+        Update: {
+          bucket?: string
+          request_count?: number
+          window_start?: string
+        }
+        Relationships: []
+      }
+      integration_webhook_deliveries: {
+        Row: {
+          attempt: number
+          delivered_at: string
+          duration_ms: number | null
+          error_message: string | null
+          event_id: string
+          event_type: string
+          id: string
+          response_status: number | null
+          status: string
+          user_id: string
+          webhook_id: string
+        }
+        Insert: {
+          attempt?: number
+          delivered_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          event_id: string
+          event_type: string
+          id?: string
+          response_status?: number | null
+          status: string
+          user_id: string
+          webhook_id: string
+        }
+        Update: {
+          attempt?: number
+          delivered_at?: string
+          duration_ms?: number | null
+          error_message?: string | null
+          event_id?: string
+          event_type?: string
+          id?: string
+          response_status?: number | null
+          status?: string
+          user_id?: string
+          webhook_id?: string
+        }
+        Relationships: []
+      }
+      integration_webhooks: {
+        Row: {
+          created_at: string
+          credential_id: string | null
+          enabled: boolean
+          encrypted_secret: string
+          events: string[]
+          failure_count: number
+          id: string
+          last_status_code: number | null
+          last_triggered_at: string | null
+          name: string
+          secret_prefix: string
+          updated_at: string
+          url: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          credential_id?: string | null
+          enabled?: boolean
+          encrypted_secret: string
+          events: string[]
+          failure_count?: number
+          id?: string
+          last_status_code?: number | null
+          last_triggered_at?: string | null
+          name: string
+          secret_prefix: string
+          updated_at?: string
+          url: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          credential_id?: string | null
+          enabled?: boolean
+          encrypted_secret?: string
+          events?: string[]
+          failure_count?: number
+          id?: string
+          last_status_code?: number | null
+          last_triggered_at?: string | null
+          name?: string
+          secret_prefix?: string
+          updated_at?: string
+          url?: string
+          user_id?: string
+        }
+        Relationships: []
       }
       link_invites: {
         Row: {
@@ -883,6 +1401,132 @@ export type Database = {
           student_id?: string
           used_at?: string | null
           used_by?: string | null
+        }
+        Relationships: []
+      }
+      oauth_authorization_codes: {
+        Row: {
+          client_id: string
+          code_challenge: string
+          code_challenge_method: string
+          code_hash: string
+          consumed_at: string | null
+          created_at: string
+          expires_at: string
+          redirect_uri: string
+          resource: string | null
+          scopes: string[]
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          code_challenge: string
+          code_challenge_method?: string
+          code_hash: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at: string
+          redirect_uri: string
+          resource?: string | null
+          scopes: string[]
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          code_challenge?: string
+          code_challenge_method?: string
+          code_hash?: string
+          consumed_at?: string | null
+          created_at?: string
+          expires_at?: string
+          redirect_uri?: string
+          resource?: string | null
+          scopes?: string[]
+          user_id?: string
+        }
+        Relationships: []
+      }
+      oauth_clients: {
+        Row: {
+          client_id: string
+          client_name: string
+          client_secret_hash: string | null
+          client_uri: string | null
+          created_at: string
+          grant_types: string[]
+          is_dynamic: boolean
+          redirect_uris: string[]
+          response_types: string[]
+          scope: string | null
+          token_endpoint_auth_method: string
+        }
+        Insert: {
+          client_id: string
+          client_name: string
+          client_secret_hash?: string | null
+          client_uri?: string | null
+          created_at?: string
+          grant_types?: string[]
+          is_dynamic?: boolean
+          redirect_uris: string[]
+          response_types?: string[]
+          scope?: string | null
+          token_endpoint_auth_method?: string
+        }
+        Update: {
+          client_id?: string
+          client_name?: string
+          client_secret_hash?: string | null
+          client_uri?: string | null
+          created_at?: string
+          grant_types?: string[]
+          is_dynamic?: boolean
+          redirect_uris?: string[]
+          response_types?: string[]
+          scope?: string | null
+          token_endpoint_auth_method?: string
+        }
+        Relationships: []
+      }
+      oauth_refresh_tokens: {
+        Row: {
+          client_id: string
+          created_at: string
+          credential_id: string
+          expires_at: string
+          id: string
+          resource: string | null
+          revoked_at: string | null
+          rotated_at: string | null
+          scopes: string[]
+          token_hash: string
+          user_id: string
+        }
+        Insert: {
+          client_id: string
+          created_at?: string
+          credential_id: string
+          expires_at: string
+          id?: string
+          resource?: string | null
+          revoked_at?: string | null
+          rotated_at?: string | null
+          scopes: string[]
+          token_hash: string
+          user_id: string
+        }
+        Update: {
+          client_id?: string
+          created_at?: string
+          credential_id?: string
+          expires_at?: string
+          id?: string
+          resource?: string | null
+          revoked_at?: string | null
+          rotated_at?: string | null
+          scopes?: string[]
+          token_hash?: string
+          user_id?: string
         }
         Relationships: []
       }
@@ -1042,6 +1686,48 @@ export type Database = {
         }
         Relationships: []
       }
+      reminder_rules: {
+        Row: {
+          created_at: string
+          delivery_mode: string
+          enabled: boolean
+          evening_before_time: string | null
+          id: string
+          lead_minutes: number[] | null
+          notes: string | null
+          resource_id: string
+          resource_type: string
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          created_at?: string
+          delivery_mode?: string
+          enabled?: boolean
+          evening_before_time?: string | null
+          id?: string
+          lead_minutes?: number[] | null
+          notes?: string | null
+          resource_id: string
+          resource_type: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          created_at?: string
+          delivery_mode?: string
+          enabled?: boolean
+          evening_before_time?: string | null
+          id?: string
+          lead_minutes?: number[] | null
+          notes?: string | null
+          resource_id?: string
+          resource_type?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       study_group_members: {
         Row: {
           group_id: string
@@ -1121,72 +1807,126 @@ export type Database = {
       }
       tests: {
         Row: {
+          all_day?: boolean
           class_id: string
           completed_at: string | null
           created_at: string | null
+          date_confidence?: string
           description: string | null
           duration: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade: string | null
           id: string
+          importance?: string
+          last_synced_at?: string | null
           location: string | null
           max_score: number | null
           notes: string | null
+          personal_notes?: string | null
+          preparation_status?: string
           priority: string | null
+          review_guide_links?: Json
+          scheduled_timezone?: string | null
           score: number | null
+          source_provider?: string
           status: string | null
           study_materials: string[] | null
+          sync_status?: string
           test_date: string
           test_time: string | null
           test_type: string | null
           title: string
+          topics?: string[]
           updated_at: string | null
           user_id: string
+          user_modified_at?: string | null
+          version?: number
           weight: number | null
         }
         Insert: {
+          all_day?: boolean
           class_id: string
           completed_at?: string | null
           created_at?: string | null
+          date_confidence?: string
           description?: string | null
           duration?: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade?: string | null
           id?: string
+          importance?: string
+          last_synced_at?: string | null
           location?: string | null
           max_score?: number | null
           notes?: string | null
+          personal_notes?: string | null
+          preparation_status?: string
           priority?: string | null
+          review_guide_links?: Json
+          scheduled_timezone?: string | null
           score?: number | null
+          source_provider?: string
           status?: string | null
           study_materials?: string[] | null
+          sync_status?: string
           test_date: string
           test_time?: string | null
           test_type?: string | null
           title: string
+          topics?: string[]
           updated_at?: string | null
           user_id: string
+          user_modified_at?: string | null
+          version?: number
           weight?: number | null
         }
         Update: {
+          all_day?: boolean
           class_id?: string
           completed_at?: string | null
           created_at?: string | null
+          date_confidence?: string
           description?: string | null
           duration?: number | null
+          external_account_id?: string | null
+          external_course_id?: string | null
+          external_id?: string | null
+          external_updated_at?: string | null
+          external_url?: string | null
           grade?: string | null
           id?: string
+          importance?: string
+          last_synced_at?: string | null
           location?: string | null
           max_score?: number | null
           notes?: string | null
+          personal_notes?: string | null
+          preparation_status?: string
           priority?: string | null
+          review_guide_links?: Json
+          scheduled_timezone?: string | null
           score?: number | null
+          source_provider?: string
           status?: string | null
           study_materials?: string[] | null
+          sync_status?: string
           test_date?: string
           test_time?: string | null
           test_type?: string | null
           title?: string
+          topics?: string[]
           updated_at?: string | null
           user_id?: string
+          user_modified_at?: string | null
+          version?: number
           weight?: number | null
         }
         Relationships: [
@@ -1198,6 +1938,39 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      user_preferences: {
+        Row: {
+          created_at: string
+          date_format: string
+          reminder_preferences: Json
+          time_format: string
+          timezone: string
+          updated_at: string
+          user_id: string
+          week_starts_on: number
+        }
+        Insert: {
+          created_at?: string
+          date_format?: string
+          reminder_preferences?: Json
+          time_format?: string
+          timezone?: string
+          updated_at?: string
+          user_id: string
+          week_starts_on?: number
+        }
+        Update: {
+          created_at?: string
+          date_format?: string
+          reminder_preferences?: Json
+          time_format?: string
+          timezone?: string
+          updated_at?: string
+          user_id?: string
+          week_starts_on?: number
+        }
+        Relationships: []
       }
       web_save_folders: {
         Row: {
@@ -1319,6 +2092,10 @@ export type Database = {
       check_rate_limit: {
         Args: { p_limit?: number; p_user_id: string }
         Returns: boolean
+      }
+      consume_integration_rate_limit: {
+        Args: { p_bucket: string; p_limit: number; p_window_seconds: number }
+        Returns: Json
       }
       create_flashcard_deck_with_cards: {
         Args: {

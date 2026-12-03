@@ -1,11 +1,17 @@
 import { format, isPast, isToday, isTomorrow, differenceInCalendarDays } from 'date-fns';
 import {
-  AlertCircle,
   AlertTriangle,
   Clock,
   Calendar,
   CheckCircle2,
 } from 'lucide-react';
+import {
+  getLocalDateParts,
+  localDateTimeToUtc,
+  normalizeTimeZone,
+} from '@/lib/integrations/timezone';
+
+export { getLocalDateParts, localDateTimeToUtc, normalizeTimeZone };
 
 export type DueDateStatus = 'overdue' | 'today' | 'tomorrow' | 'upcoming' | 'no-date';
 

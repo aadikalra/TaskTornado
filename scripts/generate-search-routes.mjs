@@ -15,12 +15,14 @@ const excludedRoutes = [
     '/hash/eyes',
     '/images',
     '/mail',
+    '/oauth/authorize',
     '/signup-old',
 ];
 
 const titleOverrides = {
     '/': 'Home',
     '/about': 'About TaskTornado',
+    '/developers': 'Developer & Agent API',
     '/ai-study-planner': 'AI Study Planner',
     '/ai-guidelines': 'AI Guidelines',
     '/quiz': 'Interactive Quizzes',
@@ -48,6 +50,7 @@ const descriptionOverrides = {
     '/tutorials': 'Browse TaskTornado guides and tutorials',
     '/blog': 'TaskTornado stories, guides, and updates',
     '/about': 'The TaskTornado project, team, and support links',
+    '/developers': 'REST API v1, MCP server, OAuth 2.1, and autonomous agent docs',
     '/student-planner': 'Plan homework, classes, and exams in one place',
     '/homework-planner': 'Plan recurring homework and break projects into subtasks',
     '/assignment-tracker': 'Organize assignments by class, due date, and priority',
@@ -63,6 +66,7 @@ const keywordOverrides = {
     '/flashcards': ['flash cards', 'cards', 'memorize', 'review', 'study deck'],
     '/writing-assist': ['essay', 'editor', 'compose', 'grammar', 'writing assistant'],
     '/web-saves': ['links', 'bookmarks', 'websites', 'folders'],
+    '/developers': ['api', 'mcp', 'oauth', 'webhooks', 'agent', 'chatgpt', 'openapi'],
 };
 
 const walk = async directory => {

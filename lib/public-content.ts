@@ -10,6 +10,7 @@ export const PUBLIC_CONTENT_PATHS = [
     '/features',
     ...Object.values(PLANNER_LINKS).map(({ href }) => href),
     '/about',
+    '/developers',
     '/legal/privacy',
     '/legal/terms',
     '/pricing',

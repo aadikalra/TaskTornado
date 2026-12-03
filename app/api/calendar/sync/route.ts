@@ -4,6 +4,7 @@ import { NextRequest, NextResponse } from 'next/server';
 
 import { guardAuthenticatedRequest } from '@/lib/api/request-guard';
 import { getGoogleClientForUser } from '@/lib/google-oauth';
+import { getLocalDateParts, localDateTimeToUtc } from '@/lib/integrations/timezone';
 import { supabaseAdmin } from '@/lib/supabase/admin';
 import type { Database } from '@/types/database.types';
 
@@ -84,12 +85,14 @@ function testEvent(
   let end: calendar_v3.Schema$EventDateTime;
 
   if (testTime) {
-    const startDate = new Date(`${test.test_date}T${testTime}`);
-    const endDate = new Date(startDate.getTime() + duration * 60_000);
-    start = { dateTime: `${test.test_date}T${testTime}`, timeZone };
+    const zone = timeZone || 'UTC';
+    const startZoned = localDateTimeToUtc(test.test_date, testTime, zone);
+    const endInstant = new Date(startZoned.utcDate.getTime() + duration * 60_000);
+    const endLocal = getLocalDateParts(endInstant, zone);
+    start = { dateTime: `${test.test_date}T${testTime}`, timeZone: zone };
     end = {
-      dateTime: format(endDate, "yyyy-MM-dd'T'HH:mm:ss"),
-      timeZone,
+      dateTime: `${endLocal.dateString}T${endLocal.timeString}`,
+      timeZone: zone,
     };
   } else {
     start = { date: test.test_date };
