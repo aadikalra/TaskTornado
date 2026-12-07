@@ -15,7 +15,7 @@ export default function EducationalGamesArticle() {
             title="Learning Games"
             description="Break the monotony of study. Our academic games turn practice into a challenge you will actually want to complete."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 4, 2026"
             readTime="3 min read"

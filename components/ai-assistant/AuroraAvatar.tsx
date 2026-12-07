@@ -5,6 +5,8 @@ import { motion, useReducedMotion } from 'framer-motion';
 import {
   AURORA_PALETTES,
   useAuroraAppearance,
+  useAuroraPro,
+  useFreeAuroraAppearance,
   type AuroraAppearance,
   type AuroraExpression,
 } from './aurora-appearance';
@@ -28,10 +30,16 @@ export function AuroraAvatar({
   className = 'size-8',
 }: AuroraAvatarProps) {
   const savedAppearance = useAuroraAppearance();
-  const { shape, palette, eyes, blink } = appearance ?? savedAppearance;
+  const freeAppearance = useFreeAuroraAppearance();
+  const hasPro = useAuroraPro();
+  const isFree = !appearance && !hasPro;
+  const { shape, palette, eyes, blink, texture } = isFree
+    ? { ...freeAppearance, shape: 'free', blink: false, texture: 'classic' }
+    : appearance ?? savedAppearance;
   const colors = AURORA_PALETTES.find(option => option.id === palette) ?? AURORA_PALETTES[0];
   const reduceMotion = useReducedMotion();
-  const animateEntry = motionEnabled && !layoutId && !reduceMotion;
+  const animates = motionEnabled && !isFree;
+  const animateEntry = animates && !layoutId && !reduceMotion;
   const previousExpression = useRef(expression);
   const [justFinished, setJustFinished] = useState(false);
 
@@ -47,16 +55,22 @@ export function AuroraAvatar({
     return () => window.clearTimeout(timeout);
   }, [celebrateCompletion, expression]);
 
+  const activeExpression = isFree
+    ? expression === 'thinking' || expression === 'working' ? 'working' : 'idle'
+    : justFinished && expression === 'idle' ? 'done' : expression;
+
   return (
     <motion.span
       aria-hidden="true"
       data-slot="aurora-avatar"
       data-shape={shape}
       data-palette={palette}
+      data-texture={texture}
+      data-free={isFree}
       data-eyes={eyes}
-      data-expression={justFinished && expression === 'idle' ? 'done' : expression}
-      data-motion={motionEnabled}
-      data-blink={motionEnabled && blink}
+      data-expression={activeExpression}
+      data-motion={animates}
+      data-blink={animates && blink}
       layoutId={reduceMotion ? undefined : layoutId}
       initial={animateEntry ? { scale: 0.86, opacity: 0 } : false}
       animate={animateEntry ? { scale: 1, opacity: 1 } : undefined}
@@ -65,6 +79,7 @@ export function AuroraAvatar({
     >
       <span className={styles.shell}>
         <span className={styles.body}>
+          {texture !== 'classic' && <span className={styles.reflection} />}
           <span className={styles.face}>
             <span className={styles.lid}><span className={styles.eye} /></span>
             <span className={styles.lid}><span className={styles.eye} /></span>

@@ -15,7 +15,7 @@ export default function CommandCenterArticle() {
             title="Intelligent Dashboard"
             description="Your dashboard is more than a list of assignments. It is an intelligent hub designed to prioritize your most urgent tasks and celebrate your progress."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 9, 2026"
             readTime="4 min read"

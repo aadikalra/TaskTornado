@@ -15,7 +15,7 @@ export default function SmartCalendarArticle() {
             title="Smart Calendar"
             description="Stop manually adding every deadline. Our calendar automatically syncs your assignments and helps you visualize your workload over time."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 9, 2026"
             readTime="3 min read"

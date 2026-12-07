@@ -15,7 +15,7 @@ export default function LearningCenterArticle() {
             title="Tutorials Center"
             description="Maximize your potential. A guide to the tutorials and resources available to help you master every corner of our platform."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 4, 2026"
             readTime="6 min read"

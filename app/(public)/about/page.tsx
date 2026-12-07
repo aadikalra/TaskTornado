@@ -16,7 +16,7 @@ export default function AboutPage() {
                     <h1 className="mt-7 text-4xl font-bold tracking-tight sm:text-6xl">About TaskTornado</h1>
                     <p className="mt-4 text-lg leading-relaxed text-sky-900/75 dark:text-sky-100/75">
                         TaskTornado is a free web app for organizing homework, classes, and tests.
-                        Aadi Kalra founded the project to give students one place to see what’s due and decide what to study next.
+                        Aadi Saini founded the project to give students one place to see what’s due and decide what to study next.
                     </p>
                 </header>
                 <section>

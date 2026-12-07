@@ -15,7 +15,7 @@ export default function AdaptiveQuizzesArticle() {
             title="Quiz Engine"
             description="Use practice questions and explanations from your study materials to check what you know before a test."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 8, 2026"
             readTime="4 min read"

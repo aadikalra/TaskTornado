@@ -8,6 +8,7 @@ import { useAuth } from '@/context/AuthContext';
 import { setCookie } from '@/context/MainAppContext';
 import { AI_PERSONALITIES, getAIPersonality, type AIPersonality } from '@/lib/ai/personality';
 import { AuroraAppearanceSettings } from './AuroraAppearanceSettings';
+import { TornadoCrystalBrowserIconSettings } from './TornadoCrystalBrowserIcon';
 
 interface PreferencesSectionProps {
   aiPersonality: AIPersonality;
@@ -86,6 +87,7 @@ export default function PreferencesSection({
       </div>
 
       <AuroraAppearanceSettings />
+      <TornadoCrystalBrowserIconSettings />
 
       <div className="flex items-center justify-between px-1 py-3.5 rounded-xl transition-colors hover:bg-sky-500/[0.03]">
         <div className="flex items-center gap-3">

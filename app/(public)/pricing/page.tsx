@@ -53,6 +53,11 @@ export default function PricingPage() {
                         <Link href="/settings#ai" className="mt-7 inline-flex items-center gap-2 rounded-xl border border-sky-300 px-5 py-3 text-sm font-semibold hover:bg-sky-100 dark:border-sky-700 dark:hover:bg-sky-900">Set up your key <ArrowRight className="h-4 w-4" /></Link>
                     </section>
                 </div>
+                <section id="pro" className="mt-8 scroll-mt-28 rounded-3xl border border-sky-200 bg-white p-8 dark:border-sky-800 dark:bg-gray-900">
+                    <h2 className="text-xl font-bold">TaskTornado Pro</h2>
+                    <p className="mt-3 text-sm leading-relaxed opacity-75">Pro includes the full Aurora avatar collection, animated Glass and Prism textures, expressive eyes, and Tornado Crystal icons.</p>
+                    <p className="mt-4 text-sm font-semibold text-sky-800 dark:text-sky-200">Pro checkout is pending.</p>
+                </section>
             </div>
         </main>
     );

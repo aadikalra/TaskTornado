@@ -1,29 +1,40 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
+import { LockKeyhole } from 'lucide-react';
 import { AuroraAvatar } from '@/components/ai-assistant/AuroraAvatar';
 import {
   AURORA_EXPRESSIONS,
   AURORA_EYES,
   AURORA_PALETTES,
   AURORA_SHAPES,
+  AURORA_TEXTURES,
   DEFAULT_AURORA_APPEARANCE,
+  FREE_AURORA_EYES,
+  FREE_AURORA_PALETTES,
   saveAuroraAppearance,
+  saveFreeAuroraAppearance,
   useAuroraAppearance,
+  useAuroraPro,
+  useFreeAuroraAppearance,
   type AuroraExpression,
 } from '@/components/ai-assistant/aurora-appearance';
 import { Switch } from '@/components/animate-ui/components/base/switch';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { ProUpgradeDialog } from './ProUpgradeDialog';
 
 const choiceClass = 'cursor-pointer border border-sky-100 bg-white font-medium text-sky-900 hover:bg-sky-50 has-checked:border-sky-400 has-checked:bg-sky-50 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-sky-500 dark:border-gray-700 dark:bg-gray-900 dark:text-sky-100 dark:hover:bg-sky-500/10 dark:has-checked:border-sky-400 dark:has-checked:bg-sky-500/15';
 const avatarChoiceClass = `${choiceClass} flex min-w-0 flex-col items-center justify-center rounded-lg px-0.5 pb-1.5 pt-0.5 text-[11px]`;
 
 export function AuroraAppearanceSettings() {
   const appearance = useAuroraAppearance();
+  const freeAppearance = useFreeAuroraAppearance();
+  const hasPro = useAuroraPro();
   const [draft, setDraft] = useState(appearance);
   const [expression, setExpression] = useState<AuroraExpression>('idle');
   const [open, setOpen] = useState(false);
   const [saveError, setSaveError] = useState(false);
+  const [upgradeOpen, setUpgradeOpen] = useState(false);
 
   function handleOpenChange(nextOpen: boolean) {
     if (nextOpen) {
@@ -35,6 +46,10 @@ export function AuroraAppearanceSettings() {
   }
 
   function handleSave() {
+    if (!hasPro) {
+      setUpgradeOpen(true);
+      return;
+    }
     try {
       saveAuroraAppearance(draft);
       setOpen(false);
@@ -42,6 +57,17 @@ export function AuroraAppearanceSettings() {
       setSaveError(true);
     }
   }
+
+  function updateFreeAppearance(value: Parameters<typeof saveFreeAuroraAppearance>[0]) {
+    try {
+      saveFreeAuroraAppearance(value);
+      setSaveError(false);
+    } catch {
+      setSaveError(true);
+    }
+  }
+
+  const showUpgrade = () => setUpgradeOpen(true);
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -70,6 +96,69 @@ export function AuroraAppearanceSettings() {
           </DialogDescription>
         </div>
 
+        {!hasPro ? (
+          <div className="grid gap-5 p-5 text-sm text-sky-950 dark:text-sky-100 sm:p-6">
+            <div className="flex items-center gap-3 rounded-2xl border border-sky-100 bg-sky-50/60 p-3 dark:border-slate-800 dark:bg-slate-950">
+              <AuroraAvatar className="size-12" />
+              <div>
+                <p className="font-semibold">Free avatar</p>
+                <p className="text-xs opacity-70">Choose a color and a basic eye style.</p>
+              </div>
+            </div>
+            <fieldset className="grid grid-cols-2 gap-2">
+              <legend className="mb-2 font-semibold">Color</legend>
+              {FREE_AURORA_PALETTES.map(option => (
+                <label key={option.id} className={`${choiceClass} flex min-h-11 items-center justify-center gap-2 rounded-xl px-2`}>
+                  <input type="radio" name="aurora-free-color" className="sr-only"
+                    checked={freeAppearance.palette === option.id}
+                    onChange={() => updateFreeAppearance({ ...freeAppearance, palette: option.id })} />
+                  <span className="size-4 shrink-0 rounded-full" style={{ backgroundColor: option.body }} aria-hidden="true" />
+                  {option.label}
+                </label>
+              ))}
+            </fieldset>
+            <fieldset className="grid grid-cols-3 gap-2">
+              <legend className="mb-2 font-semibold">Pro shapes</legend>
+              {AURORA_SHAPES.slice(0, 2).map(option => (
+                <LockedChoice key={option.id} title={option.label} onClick={showUpgrade}>
+                  <AuroraAvatar appearance={{ ...DEFAULT_AURORA_APPEARANCE, shape: option.id, palette: 'blue', texture: 'glass' }}
+                    motionEnabled={false} className="size-10" />
+                </LockedChoice>
+              ))}
+              <LockedChoice title="Rest are locked" onClick={showUpgrade} conceal>
+                <span className="block h-8 w-10 rounded-full bg-sky-400/60" />
+              </LockedChoice>
+            </fieldset>
+            <fieldset className="grid grid-cols-2 gap-2">
+              <legend className="mb-2 font-semibold">Textures</legend>
+              {AURORA_TEXTURES.slice(1).map(option => (
+                <LockedChoice key={option.id} title={option.label} onClick={showUpgrade} conceal>
+                  <AuroraAvatar appearance={{ ...DEFAULT_AURORA_APPEARANCE, palette: 'blue', texture: option.id }}
+                    motionEnabled={false} className="size-10" />
+                </LockedChoice>
+              ))}
+            </fieldset>
+            <fieldset className="grid grid-cols-4 gap-2">
+              <legend className="mb-2 font-semibold">Eyes</legend>
+              {FREE_AURORA_EYES.map(option => (
+                <label key={option.id} className={avatarChoiceClass}>
+                  <input type="radio" name="aurora-free-eyes" className="sr-only"
+                    checked={freeAppearance.eyes === option.id}
+                    onChange={() => updateFreeAppearance({ ...freeAppearance, eyes: option.id })} />
+                  <AuroraAvatar appearance={{ ...DEFAULT_AURORA_APPEARANCE, shape: 'orbit', eyes: option.id, palette: 'blue' }}
+                    motionEnabled={false} className="size-10" />
+                  {option.label}
+                </label>
+              ))}
+              {AURORA_EYES.slice(2).map(option => (
+                <LockedChoice key={option.id} title={option.label} onClick={showUpgrade} conceal>
+                  <AuroraAvatar appearance={{ ...DEFAULT_AURORA_APPEARANCE, shape: 'orbit', eyes: option.id, palette: 'blue' }}
+                    motionEnabled={false} className="size-10" />
+                </LockedChoice>
+              ))}
+            </fieldset>
+          </div>
+        ) : (
         <div className="grid gap-5 p-5 sm:grid-cols-[10rem_minmax(0,1fr)] sm:p-6">
           <div className="self-start rounded-2xl border border-sky-100 bg-[#f5f9fc] p-3 dark:border-gray-800 dark:bg-slate-950/65">
             <div className="grid min-h-28 place-items-center">
@@ -107,6 +196,19 @@ export function AuroraAppearanceSettings() {
                     onChange={() => setDraft(previous => ({ ...previous, shape: option.id }))}
                   />
                   <AuroraAvatar appearance={{ ...draft, shape: option.id }} motionEnabled={false} className="size-8" />
+                  {option.label}
+                </label>
+              ))}
+            </fieldset>
+
+            <fieldset className="grid grid-cols-3 gap-1.5">
+              <legend className="mb-2 font-semibold">Texture</legend>
+              {AURORA_TEXTURES.map(option => (
+                <label key={option.id} className={avatarChoiceClass}>
+                  <input className="sr-only" type="radio" name="aurora-avatar-texture" value={option.id}
+                    checked={draft.texture === option.id}
+                    onChange={() => setDraft(previous => ({ ...previous, texture: option.id }))} />
+                  <AuroraAvatar appearance={{ ...draft, texture: option.id }} motionEnabled={false} className="size-9" />
                   {option.label}
                 </label>
               ))}
@@ -158,6 +260,7 @@ export function AuroraAppearanceSettings() {
             </label>
           </div>
         </div>
+        )}
 
         {saveError && (
           <p role="alert" className="px-5 pb-3 text-xs text-rose-700 dark:text-rose-300 sm:px-6">
@@ -165,7 +268,7 @@ export function AuroraAppearanceSettings() {
           </p>
         )}
 
-        <div className="flex items-center justify-between gap-3 border-t border-sky-100 px-5 py-3 dark:border-gray-800 sm:px-6">
+        {hasPro && <div className="flex items-center justify-between gap-3 border-t border-sky-100 px-5 py-3 dark:border-gray-800 sm:px-6">
           <button
             type="button"
             onClick={() => setDraft(DEFAULT_AURORA_APPEARANCE)}
@@ -180,8 +283,38 @@ export function AuroraAppearanceSettings() {
           >
             Save avatar
           </button>
-        </div>
+        </div>}
+        <ProUpgradeDialog open={upgradeOpen} onOpenChange={setUpgradeOpen} />
       </DialogContent>
     </Dialog>
+  );
+}
+
+function LockedChoice({ title, onClick, children, conceal = false }: {
+  title: string;
+  onClick: () => void;
+  children: ReactNode;
+  conceal?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={`${avatarChoiceClass} min-h-16 gap-0.5 text-center`}
+      onClick={onClick}
+      aria-label={title === 'Rest are locked' ? title : `${title}, locked`}
+    >
+      <span aria-hidden="true" className="relative grid h-10 w-full place-items-center overflow-hidden">
+        {conceal ? (
+          <span className="relative grid place-items-center [mask-image:linear-gradient(120deg,#000_18%,transparent_94%)]">
+            <span className="grid place-items-center blur-[3px]">{children}</span>
+            <span className="absolute inset-0 grid place-items-center blur-[9px] [mask-image:linear-gradient(120deg,transparent,#000)]">{children}</span>
+          </span>
+        ) : children}
+      </span>
+      <span className="flex items-center justify-center gap-1">
+        <LockKeyhole aria-hidden="true" className="size-2.5 shrink-0" />
+        {title}
+      </span>
+    </button>
   );
 }

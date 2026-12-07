@@ -9,6 +9,12 @@ export async function GET(request: NextRequest) {
   });
   if (!access.ok) return access.response;
 
-  return NextResponse.json({ eligible: true });
+  return NextResponse.json({
+    eligible: true,
+    userId: access.user.id,
+    hasAuroraPro: access.user.app_metadata.plan_tier === 'pro',
+  }, {
+    headers: { 'Cache-Control': 'private, no-store' },
+  });
 }
 

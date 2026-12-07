@@ -15,7 +15,7 @@ export default function FocusTimerArticle() {
             title="Study Timer"
             description="Not all study time is created equal. Our timer helps you enter the flow state and stay there."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 5, 2026"
             readTime="4 min read"

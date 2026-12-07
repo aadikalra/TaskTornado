@@ -16,7 +16,7 @@ export default function FacehashArticle() {
             title="Facehash"
             description="How we turn your name into a one-of-a-kind avatar — no uploads, no setup, no two students alike."
             category="Design"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 14, 2026"
             readTime="4 min read"

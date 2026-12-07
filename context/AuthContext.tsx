@@ -33,6 +33,7 @@ type AuthContextType = {
   loading: boolean;
   eligibilityStatus: EligibilityStatus;
   isEligible: boolean;
+  hasAuroraPro: boolean;
   refreshEligibility: () => Promise<EligibilityStatus>;
   signIn: (email: string, password: string, rememberMe?: boolean) => Promise<void>;
   signUp: (
@@ -73,6 +74,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null);
   const [loading, setLoading] = useState(true);
   const [eligibilityStatus, setEligibilityStatus] = useState<EligibilityStatus>('idle');
+  const [proAvatarUserId, setProAvatarUserId] = useState<string | null>(null);
   const [accountType, setAccountType] = useState<'student' | 'guardian'>('student');
   const [linkedStudents, setLinkedStudents] = useState<LinkedStudent[]>([]);
   const pathname = usePathname();
@@ -169,6 +171,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     if (!nextSession?.user || !userId) {
       verifiedUserIdRef.current = null;
+      setProAvatarUserId(null);
       fetchedProfileForRef.current = null;
       inFlightEligibilityRef.current = null;
       setSession(null);
@@ -313,7 +316,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           return nextStatus;
         }
 
+        const access = await eligibilityResponse.json().catch(() => null);
+        if (!mountedRef.current || latestUserIdRef.current !== userId) return 'checking';
+
         verifiedUserIdRef.current = userId;
+        setProAvatarUserId(access?.userId === userId && access.hasAuroraPro === true ? userId : null);
         setSession(nextSession);
         setUser(nextSession.user);
         setFullName(nextSession.user.user_metadata?.full_name ?? null);
@@ -451,6 +458,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Clear auth/eligibility state and set loading immediately so child providers
     // abort background syncs cleanly before auth cookies/tokens are cleared.
     verifiedUserIdRef.current = null;
+    setProAvatarUserId(null);
     fetchedProfileForRef.current = null;
     inFlightEligibilityRef.current = null;
     setLoading(true);
@@ -538,6 +546,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     loading,
     eligibilityStatus,
     isEligible: Boolean(user) && eligibilityStatus === 'eligible',
+    hasAuroraPro: eligibilityStatus === 'eligible' && user !== null && proAvatarUserId === user.id,
     refreshEligibility,
     signIn,
     signUp,

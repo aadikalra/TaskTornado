@@ -83,7 +83,7 @@ export default function SocialProofSection() {
                                          <img src="/3.svg" alt="" className="w-6 h-6 hidden dark:block" />
                                     </div>
                                     <div>
-                                        <p className="text-sm font-bold text-blue-500 dark:text-blue-400">Aadi Kalra</p>
+                                        <p className="text-sm font-bold text-blue-500 dark:text-blue-400">Aadi Saini</p>
                                         <p className="text-[11px] text-blue-500/60 dark:text-blue-400/60">Founder & Student</p>
                                     </div>
                                 </div>

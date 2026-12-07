@@ -15,7 +15,7 @@ export default function FlashcardsArticle() {
             title="Flashcard System"
             description="Active recall is the most powerful study technique. See how our flashcards system helps you build a library of knowledge that sticks."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 9, 2026"
             readTime="5 min read"

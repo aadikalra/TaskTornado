@@ -15,7 +15,7 @@ export default function ResearchHubArticle() {
             title="Web Saves Hub"
             description="Research is messy. Our web saves tool keeps your sources organized, searchable, and always at your fingertips."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 7, 2026"
             readTime="4 min read"

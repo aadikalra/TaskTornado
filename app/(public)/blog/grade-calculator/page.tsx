@@ -15,7 +15,7 @@ export default function GradeCalculatorArticle() {
             title="Grade Calculator"
             description="Letter grades are a helpful summary, but seeing your exact percentage allows you to plan your goals with confidence. TaskTornado includes a manual weighted-grade calculator."
             category="Product"
-            author="Aadi Kalra"
+            author="Aadi Saini"
             authorRole="Founder"
             date="Feb 8, 2026"
             readTime="3 min read"

@@ -6,6 +6,7 @@ import { AuthProvider } from '@/context/AuthContext';
 import { DarkModeProvider } from '@/context/DarkModeContext';
 import { ToastProvider } from '@/context/ToastContext';
 import { PageTransitionRoot } from '@/components/PageTransitionRoot';
+import { TornadoCrystalBrowserIconEffect } from '@/components/settings/TornadoCrystalBrowserIcon';
 import React from 'react';
 import { SITE_ORIGIN } from '@/lib/site-url';
 
@@ -104,6 +105,7 @@ export default function RootLayout({
       </head>
       <body className={`${inter.variable} ${geistSans.variable} ${geistMono.variable} ${nunitoSans.variable} ${eduNswActCursive.variable} font-sans antialiased bg-[#F8FAFC] dark:bg-gray-900 text-[#111827] dark:text-gray-100`} suppressHydrationWarning>
         <AuthProvider>
+          <TornadoCrystalBrowserIconEffect />
           <DarkModeProvider>
             <ToastProvider>
               <PageTransitionRoot>{children}</PageTransitionRoot>
