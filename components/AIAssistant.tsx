@@ -4,6 +4,7 @@ import React, {
   useState,
   useRef,
   useEffect,
+  useLayoutEffect,
   useCallback,
   FormEvent,
   KeyboardEvent,
@@ -54,6 +55,8 @@ import {
 } from './ai-assistant/AIQuotaPopover';
 import { AI_CONNECTION_EVENT, useAiConnection } from '@/hooks/use-ai-connection';
 import { AI_DAILY_ALLOWANCE_ENABLED, AI_PLAN_LIMITS } from '@/lib/ai/config';
+import { formatCalendarDate } from '@/lib/dateUtils';
+import { executeTestReschedule, TEST_RESCHEDULE_CLARIFY, TEST_RESCHEDULE_PENDING } from '@/lib/ai/website-test-reschedule';
 import { readChatEvents } from '@/lib/ai/chat-stream';
 import { executeAssignmentManagement, summarizeAssignmentManagement } from '@/lib/ai/assignment-management';
 
@@ -238,6 +241,11 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const homeworkContext = useHomeworkContext();
   const testContext = useTestContext();
 
+  const latestSchedule = useRef({ userId: user?.id, classes: classContext, tests: testContext });
+  useLayoutEffect(() => {
+    latestSchedule.current = { userId: user?.id, classes: classContext, tests: testContext };
+  }, [user?.id, classContext, testContext]);
+
   // Refs
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const messageScrollRef = useRef<HTMLDivElement>(null);
@@ -245,6 +253,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const finishSendTransfer = useCallback(() => setSendTransfer(null), []);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null); // Added abortControllerRef
+
+  useEffect(() => () => abortControllerRef.current?.abort(), []);
 
   // Safeguard destructuring
   const { chat, error: aiError, setError: setAIError = () => { }, setAIInput, isAISidebarMode, setAISidebarMode } = aiContext || {};
@@ -720,6 +730,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     const controller = new AbortController();
     abortControllerRef.current = controller;
     const signal = controller.signal;
+    const scheduleAtSend = latestSchedule.current;
     let timedOut = false;
     const requestTimeout = window.setTimeout(() => {
       timedOut = true;
@@ -727,7 +738,9 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     }, 90_000);
 
     try {
-      const chatMessages = history.filter(message => !message.isLoading && !message.isError).concat({
+      const chatMessages = history.filter(message =>
+        !message.isLoading && !message.isError && message.content.trim() !== TEST_RESCHEDULE_PENDING
+      ).concat({
         id: Date.now(),
         role: 'user',
         content: userInput,
@@ -745,6 +758,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
         },
         body: JSON.stringify({
           model: selectedModel,
+          websiteTestReschedule: true,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           messages: chatMessages,
         }),
@@ -792,6 +806,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
 
       let accumulatedResponse = '';
       let didComplete = false;
+      const testEdits: Array<{ id: unknown; args: unknown }> = [];
       const accumulatedToolCalls: { id?: string, name: string, args: any, status?: 'loading' | 'success' | 'error', error?: string }[] = [];
       const assignmentSummaries: string[] = [];
       const executedAssignmentCalls = new Set<string>();
@@ -799,12 +814,25 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
       const executedAddCalls = new Set<string>();
 
       for await (const data of readChatEvents(response)) {
+        if (signal.aborted || abortControllerRef.current !== controller) {
+          throw new DOMException('Request cancelled', 'AbortError');
+        }
+        if (data.toolCall === 'update_test') {
+          testEdits.push({ id: data.toolCallId, args: data.toolArgs });
+          setMessages(prev => prev.map(message => message.id === loadingMsg.id ? {
+            ...message,
+            content: TEST_RESCHEDULE_PENDING,
+            chunks: undefined,
+            toolCall: 'update_test',
+            toolCalls: [{ name: 'update_test', status: 'loading' }],
+          } : message));
+        }
         if (data.error || data.type === 'error') {
           throw new Error(data.details || data.error || data.message || 'Aurora couldn’t finish this reply. Please try again.');
         }
         const content = data.response || data.message?.content || data.delta?.content || '';
 
-        if (content) {
+        if (content && !testEdits.length) {
           accumulatedResponse += content;
 
           // Update the loading message
@@ -851,7 +879,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
           });
         }
 
-        if (data.toolCall) {
+        if (data.toolCall && !testEdits.length) {
           if (data.toolCall === 'ask_user_question' && data.toolArgs?.question && Array.isArray(data.toolArgs?.options)) {
             setActiveClarificationQuestion({
               question: data.toolArgs.question,
@@ -907,6 +935,36 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
 
         if (data.done && !didComplete) {
           didComplete = true;
+          if (testEdits.length) {
+            // An edit response is exclusive. Never run any add or other tool
+            // that might also have been streamed with it.
+            window.clearTimeout(requestTimeout);
+            const [edit] = testEdits;
+            const result = testEdits.length === 1 && typeof edit.id === 'string' && edit.id.trim()
+              ? await executeTestReschedule(
+                edit.args,
+                scheduleAtSend,
+                latestSchedule.current,
+                formatCalendarDate(new Date()),
+                !signal.aborted && abortControllerRef.current === controller,
+              )
+              : { status: 'error' as const, text: TEST_RESCHEDULE_CLARIFY };
+            if (latestSchedule.current.userId === scheduleAtSend.userId) {
+              setMessages(prev => prev.map(message => message.id === loadingMsg.id ? {
+                ...message,
+                content: result.text,
+                chunks: undefined,
+                toolCall: 'update_test',
+                toolCalls: [{
+                  name: 'update_test',
+                  status: result.status,
+                  error: result.status === 'error' ? result.text : undefined,
+                }],
+                isLoading: false,
+              } : message));
+            }
+            break;
+          }
           // Final update - parse buttons and remove loading
           const { content: cleanContent, buttons } = parseInteractiveButtons(accumulatedResponse);
           const { content: finalCleanContent, checklist } = parseChecklist(cleanContent);
@@ -1217,7 +1275,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
           }
         }
       }
-      if (!didComplete || (!accumulatedResponse.trim() && accumulatedToolCalls.length === 0)) {
+      if (!didComplete || (!accumulatedResponse.trim() && !testEdits.length && accumulatedToolCalls.length === 0)) {
         throw new Error('Aurora didn’t finish a reply. Please retry your message.');
       }
     } catch (error: any) {
@@ -1230,7 +1288,10 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
           if (idx !== -1) {
             copy[idx] = {
               ...copy[idx],
-              content: copy[idx].content === 'Thinking...' ? 'Stopped.' : copy[idx].content, // Keep accumulated content if any
+              content: copy[idx].toolCall === 'update_test' || copy[idx].content === 'Thinking...'
+                ? 'Stopped.' : copy[idx].content,
+              toolCalls: copy[idx].toolCalls?.map(call => call.name === 'update_test'
+                ? { ...call, status: 'error' as const, error: 'The reschedule was cancelled.' } : call),
               isLoading: false,
             };
           }
@@ -1246,6 +1307,8 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
         setMessages(prev => prev.map(item => item.id === loadingMsg.id ? {
           ...item,
           content: message,
+          toolCalls: item.toolCalls?.map(call => call.name === 'update_test'
+            ? { ...call, status: 'error' as const, error: message } : call),
           chunks: undefined,
           isLoading: false,
           isError: true,
