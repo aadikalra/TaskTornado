@@ -108,6 +108,13 @@ export default function PublicGradeCalculatorPage() {
 
     const removeAssignment = (index: number) => {
         setAssignments(prev => prev.filter((_, i) => i !== index));
+        if (step === 'results' && assignments.length === 1 && index === 0) {
+            setStep('paste');
+            setExpandedCategory(null);
+            setRawText('');
+            setParseError('');
+            setParsedCount(0);
+        }
     };
 
     // ─── Smart Paste Parser ──────────────────────────────────────────────────────
