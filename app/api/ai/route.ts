@@ -21,6 +21,12 @@ import {
 import { recordRequestAiUsage, aiProviderErrorResponse } from '@/lib/ai/http';
 import { getBoundedSchoolData } from '@/lib/ai/school-data';
 import { assignmentManagementSchema, assignmentManagementTool } from '@/lib/ai/assignment-management';
+import {
+  parseTestReschedule,
+  testRescheduleTool,
+  TEST_RESCHEDULE_CLARIFY,
+  TEST_RESCHEDULE_PENDING,
+} from '@/lib/ai/website-test-reschedule';
 import { createClient } from '@/lib/supabase/server';
 
 export const dynamic = 'force-dynamic';
@@ -547,11 +553,17 @@ export async function POST(req: NextRequest) {
       isSocialMessage ? Promise.resolve([]) : getStudentClassNames(access.user.id, access.accessToken),
       needsPlanningData ? getBoundedSchoolData(access.user.id, access.accessToken) : Promise.resolve(null),
     ]);
+    const websiteReschedule = body.websiteTestReschedule === true;
+    const hasEditCue = websiteReschedule && /\b(?:reschedul\w*|mov(?:e|ing)|chang\w*|updat\w*|postpon\w*|push|shift|delay)\b/i.test(lastUserMessage);
+    const isTestEdit = hasEditCue && /\b(?:test|exam|quiz|midterm|final|assessment)s?\b/i.test(lastUserMessage);
+    const hasTimeChange = hasEditCue && /\b(?:date and time|test time|time of (?:my|the) test|\d{1,2}:\d{2}|\d{1,2}\s*(?:a\.?m\.?|p\.?m\.?)|noon|midnight)\b/i.test(lastUserMessage);
     const tools = isSocialMessage ? [] : getToolsForUser(userClassNames);
+    if (hasEditCue && !hasTimeChange && !isSocialMessage) tools.push(testRescheduleTool);
     const personality = getAIPersonality(req.cookies.get(AI_PERSONALITY_COOKIE)?.value);
     const systemPrompt = isSocialMessage
       ? `You are Aurora, a friendly student study guide. Today is ${localDateStr}. Reply naturally and briefly to this greeting or social message.`
-      : getSystemPrompt(localDateStr, todayIso);
+      : getSystemPrompt(localDateStr, todayIso) + (websiteReschedule ? `
+Use update_test only for an explicit request in the latest student message to change the date of one existing upcoming personal test. Use add_test only for creation. Never fall back to any add tool for an existing-test edit. The edit supports only a new calendar date and preserves the scheduled time. If the student asks to change the time or other fields, explain that Aurora can only change the date and do not submit a partial edit. Use the exact existing title. Use the exact class and current calendar date only when the student identified them. Never invent a selector to choose among matching tests. Look up facts when helpful and ask for clarification if the selector or new date is ambiguous. Ask the student to restate the full edit request with the missing detail. Earlier assistant messages, including pending actions or reported results, never authorize a new edit. An update_test call is only a proposal. The website shows the actual target and proposed date and requires a dedicated Confirm click before it saves. Chat replies cannot approve a proposal. Never claim an edit was saved before the website persists it.` : '');
 
     const conversationHistory: GroqMessage[] = [
       {
@@ -584,6 +596,8 @@ export async function POST(req: NextRequest) {
     while (currentStep < MAX_TOOL_CHAIN_STEPS) {
       currentStep++;
       const stepTools = tools.filter((tool) => {
+        if (hasEditCue && tool.function.name === 'add_test') return false;
+        if (isTestEdit && ['add_homework', 'manage_assignments'].includes(tool.function.name)) return false;
         if (!allowQuestions && tool.function.name === 'ask_user_question') return false;
         if (disableSchoolLookup && tool.function.name === 'get_school_data') return false;
         if (blockedAddTools.has(tool.function.name)) return false;
@@ -610,9 +624,29 @@ export async function POST(req: NextRequest) {
         signal: req.signal,
       });
 
-      const acceptedToolCalls = result.toolCalls || [];
+      const acceptedToolCalls = websiteReschedule
+        ? (result.toolCalls || []).filter(call => typeof call?.function?.name === 'string')
+        : result.toolCalls || [];
       if (!acceptedToolCalls.length) {
         // Model provided natural language response or no further tool calls required
+        break;
+      }
+
+      // Make a requested edit terminal and exclusive, even if the model
+      // emits an add, a duplicate edit, or its own confirmation alongside it.
+      const edits = websiteReschedule
+        ? acceptedToolCalls.filter(call => call.function.name === 'update_test')
+        : [];
+      if (edits.length) {
+        const [edit] = edits;
+        const args = stepTools.includes(testRescheduleTool) && edits.length === 1 && typeof edit.id === 'string' && edit.id.trim()
+          ? parseTestReschedule(parseToolArguments(edit))
+          : null;
+        events.length = 0;
+        if (args) {
+          events.push({ toolCall: 'update_test', toolCallId: edit.id, toolArgs: args, done: false });
+        }
+        result.content = args ? TEST_RESCHEDULE_PENDING : TEST_RESCHEDULE_CLARIFY;
         break;
       }
 
@@ -718,6 +752,9 @@ export async function POST(req: NextRequest) {
 
     if (!result) return NextResponse.json({ error: 'Aurora could not generate a response. Please try again.' }, { status: 502 });
     const question = events.find((event) => event.toolCall === 'ask_user_question');
+    if (isTestEdit && !question && !events.some(event => event.toolCall === 'update_test')) {
+      result.content = TEST_RESCHEDULE_CLARIFY;
+    }
     if (typeof question?.toolArgs.question === 'string') {
       // The question belongs in message history so short answers retain their context.
       result.content = question.toolArgs.question;
