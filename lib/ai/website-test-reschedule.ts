@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { readChatEvents } from '@/lib/ai/chat-stream';
 import type { GroqTool } from '@/lib/ai/groq';
 import type { Class, ClassContextType } from '@/context/ClassContext';
 import type { Test, TestContextType } from '@/context/TestContext';
@@ -191,11 +192,13 @@ export function proposeTestReschedule(
   };
 }
 
+type ChatEvent = ReturnType<typeof readChatEvents> extends AsyncIterable<infer Event> ? Event : never;
+
 // A terminal marker can precede usage metadata. Wait for EOF before allowing
 // any tool to run, and reject tools sent after that marker.
 export async function* deferWebsiteChatCompletion(
-  events: AsyncIterable<Record<string, any>>,
-): AsyncGenerator<Record<string, any>> {
+  events: AsyncIterable<ChatEvent>,
+): AsyncGenerator<ChatEvent> {
   let complete = false;
   for await (const event of events) {
     if ((complete || event.done) && event.toolCall) throw new Error('Aurora sent a tool after the reply ended. Please try again.');
