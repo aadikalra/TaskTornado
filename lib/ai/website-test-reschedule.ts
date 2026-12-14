@@ -3,7 +3,7 @@ import type { GroqTool } from '@/lib/ai/groq';
 import type { Class, ClassContextType } from '@/context/ClassContext';
 import type { Test, TestContextType } from '@/context/TestContext';
 
-export const TEST_RESCHEDULE_PENDING = 'Rescheduling your test…';
+export const TEST_RESCHEDULE_PENDING = 'Review the proposed test date.';
 export const TEST_RESCHEDULE_CLARIFY = 'To reschedule a test, please include its exact title and new date, plus the class or current date if needed to identify it. Aurora can change the date only.';
 
 function isCalendarDate(value: string) {
@@ -28,7 +28,7 @@ export const testRescheduleTool: GroqTool = {
   type: 'function',
   function: {
     name: 'update_test',
-    description: 'Reschedule the calendar date of one existing upcoming personal test.',
+    description: 'Propose a calendar date change for one existing upcoming personal test for website review.',
     parameters: {
       type: 'object',
       additionalProperties: false,
@@ -95,7 +95,9 @@ function changed(
   return before.id !== after.id || before.classId !== after.classId || before.title !== after.title ||
     before.testDate !== after.testDate || before.testTime !== after.testTime ||
     before.status !== after.status || before.updated_at !== after.updated_at ||
-    before.version !== after.version || start.cls?.name !== latest.cls?.name;
+    before.version !== after.version || start.cls?.id !== latest.cls?.id ||
+    start.cls?.name !== latest.cls?.name || start.cls?.version !== latest.cls?.version ||
+    start.cls?.updated_at !== latest.cls?.updated_at;
 }
 
 // Keep an in-flight or successful write against the same context revision from
@@ -103,19 +105,34 @@ function changed(
 type Write = { revision: string; pending: boolean };
 const recentWrites = new Map<string, Write>();
 
-export async function executeTestReschedule(
-  rawArgs: unknown,
+const unavailable = 'Your test schedule is unavailable or changed. Please check your tests and try again.';
+const failure = (text: string) => ({ status: 'error' as const, text });
+type Outcome = ReturnType<typeof failure> | { status: 'success'; text: string };
+
+function eligibilityError(test: ScheduledTest, cls: Class, userId: string, newDate: string, today: string) {
+  if (!isPersonal(test, cls, userId) || test.status !== 'upcoming' || test.completed_at ||
+      !isCalendarDate(test.testDate) || test.testDate < today || test.id.startsWith('temp-')) {
+    return 'I can only reschedule an existing upcoming personal test.';
+  }
+  if (newDate < today) return 'Please choose today or a future date for the test.';
+  if (test.testDate === newDate) return `That test is already scheduled for ${newDate}. No change was made.`;
+}
+
+export function proposeTestReschedule(
+  events: ReadonlyArray<{ id: unknown; args: unknown }>,
   atSend: Schedule,
   latest: Schedule,
   today: string,
   isCurrent: boolean,
-): Promise<{ status: 'success' | 'error'; text: string }> {
-  const failure = (text: string) => ({ status: 'error' as const, text });
-  const unavailable = 'Your test schedule is unavailable or changed while Aurora was replying. Please check your tests and try again.';
-  const args = parseTestReschedule(rawArgs);
+) {
+  const [event] = events;
+  const args = events.length === 1 && typeof event.id === 'string' && event.id.trim()
+    ? parseTestReschedule(event.args)
+    : null;
   if (!args) return failure(TEST_RESCHEDULE_CLARIFY);
+  const userId = latest.userId;
   if (!isCurrent || !isAvailable(atSend) || !isAvailable(latest) ||
-      !latest.userId || atSend.userId !== latest.userId) return failure(unavailable);
+      !userId || atSend.userId !== userId) return failure(unavailable);
 
   const original = matchTests(atSend, args);
   const current = matchTests(latest, args);
@@ -125,34 +142,71 @@ export async function executeTestReschedule(
   if (!original.length && !current.length) {
     return failure('I couldn’t find that test. Please restate the request with its exact title, class or current date.');
   }
-  if (!original.length || !current.length || changed(original[0], current[0])) return failure(unavailable);
+  const [initial] = original;
+  const [target] = current;
+  if (!initial?.cls || !target?.cls || changed(initial, target)) return failure(unavailable);
 
-  const { test, cls } = current[0];
-  const initial = original[0];
-  if (!cls || !initial.cls) return failure(unavailable);
-  if (!isPersonal(test, cls, latest.userId) || !isPersonal(initial.test, initial.cls, latest.userId) ||
-      test.status !== 'upcoming' || test.completed_at || !isCalendarDate(test.testDate) ||
-      test.testDate < today || test.id.startsWith('temp-')) {
-    return failure('I can only reschedule an existing upcoming personal test.');
-  }
-  if (args.newDate < today) return failure('Please choose today or a future date for the test.');
-  if (test.testDate === args.newDate) {
-    return failure(`That test is already scheduled for ${args.newDate}. No change was made.`);
-  }
+  const { newDate } = args;
+  const ineligible = eligibilityError(target.test, target.cls, userId, newDate, today);
+  if (ineligible) return failure(ineligible);
+  if (!isPersonal(initial.test, initial.cls, userId)) return failure(unavailable);
+  const snapshot = { test: { ...target.test }, cls: { ...target.cls } };
+  let awaitingReview = true;
 
-  const key = JSON.stringify([latest.userId, test.id]);
-  const revision = JSON.stringify([test.testDate, test.updated_at, test.version]);
-  const lastWrite = recentWrites.get(key);
-  if (lastWrite?.pending || lastWrite?.revision === revision) return failure(unavailable);
+  return {
+    status: 'review' as const,
+    title: snapshot.test.title,
+    className: snapshot.cls.name,
+    currentDate: snapshot.test.testDate,
+    newDate,
+    cancel() {
+      awaitingReview = false;
+    },
+    async confirm(schedule: Schedule, confirmToday: string): Promise<Outcome | undefined> {
+      if (!awaitingReview) return;
+      awaitingReview = false;
+      if (schedule.userId !== userId || !isAvailable(schedule)) return failure(unavailable);
+      const matches = matchTests(schedule, args);
+      const [match] = matches;
+      if (matches.length !== 1 || !match?.cls || changed(snapshot, match)) return failure(unavailable);
+      const error = eligibilityError(match.test, match.cls, userId, newDate, confirmToday);
+      if (error) return failure(error);
 
-  const write = { revision, pending: true };
-  recentWrites.set(key, write);
-  try {
-    await latest.tests.updateTest(test.id, { testDate: args.newDate });
-    write.pending = false;
-    return { status: 'success', text: `Your test was rescheduled to ${args.newDate}.` };
-  } catch {
-    recentWrites.delete(key);
-    return failure('I couldn’t confirm the test was rescheduled. Please check your test schedule before trying again.');
-  }
+      const test = match.test;
+      const key = JSON.stringify([userId, test.id]);
+      const revision = JSON.stringify([test.testDate, test.updated_at, test.version]);
+      const lastWrite = recentWrites.get(key);
+      if (lastWrite?.pending || lastWrite?.revision === revision) return failure(unavailable);
+      const write = { revision, pending: true };
+      recentWrites.set(key, write);
+      try {
+        await schedule.tests.updateTest(snapshot.test.id, { testDate: newDate });
+        write.pending = false;
+        return { status: 'success', text: `Your test was rescheduled to ${newDate}.` };
+      } catch {
+        recentWrites.delete(key);
+        return failure('I couldn’t confirm the test was rescheduled. Please check your test schedule before trying again.');
+      }
+    },
+  };
 }
+
+// A terminal marker can precede usage metadata. Wait for EOF before allowing
+// any tool to run, and reject tools sent after that marker.
+export async function* deferWebsiteChatCompletion(
+  events: AsyncIterable<Record<string, any>>,
+): AsyncGenerator<Record<string, any>> {
+  let complete = false;
+  for await (const event of events) {
+    if ((complete || event.done) && event.toolCall) throw new Error('Aurora sent a tool after the reply ended. Please try again.');
+    if (event.done) {
+      complete = true;
+      yield { ...event, done: false };
+      continue;
+    }
+    yield event;
+  }
+  if (complete) yield { done: true };
+}
+
+export type TestRescheduleReview = Extract<ReturnType<typeof proposeTestReschedule>, { status: 'review' }>;

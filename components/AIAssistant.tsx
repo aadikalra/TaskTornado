@@ -10,6 +10,7 @@ import React, {
   KeyboardEvent,
 } from 'react';
 
+import { usePathname } from 'next/navigation';
 import { useHotkeys } from 'react-hotkeys-hook';
 
 import { useAI } from '@/context/AIContext';
@@ -56,8 +57,13 @@ import {
 import { AI_CONNECTION_EVENT, useAiConnection } from '@/hooks/use-ai-connection';
 import { AI_DAILY_ALLOWANCE_ENABLED, AI_PLAN_LIMITS } from '@/lib/ai/config';
 import { formatCalendarDate } from '@/lib/dateUtils';
-import { executeTestReschedule, TEST_RESCHEDULE_CLARIFY, TEST_RESCHEDULE_PENDING } from '@/lib/ai/website-test-reschedule';
 import { readChatEvents } from '@/lib/ai/chat-stream';
+import {
+  proposeTestReschedule,
+  deferWebsiteChatCompletion,
+  TEST_RESCHEDULE_PENDING,
+  type TestRescheduleReview,
+} from '@/lib/ai/website-test-reschedule';
 import { executeAssignmentManagement, summarizeAssignmentManagement } from '@/lib/ai/assignment-management';
 
 /* -------------------------------------------------------------------------- */
@@ -146,6 +152,13 @@ function summarizeBulkDisplayForHistory(msg: Message): string {
   return msg.content;
 }
 
+type ActiveTestReview = { messageId: number; review: TestRescheduleReview; saving: boolean };
+
+function isTransientTestReview(message: Message) {
+  return message.toolCall === 'update_test' &&
+    (message.content === TEST_RESCHEDULE_PENDING || message.content === 'Rescheduling your test…');
+}
+
 export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }: AIAssistantProps = {}) {
   /* ---------------------------------------------------------------------- */
   /* Cookie Helper Functions                 */
@@ -157,6 +170,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   /* State                               */
   /* -------------------------------------------------------------------------- */
   const [internalIsOpen, setInternalIsOpen] = useState(false);
+  const pathname = usePathname();
   const isOpen = propIsOpen !== undefined ? propIsOpen : internalIsOpen;
   const setIsOpen = onClose || setInternalIsOpen;
 
@@ -175,7 +189,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
         if (savedMessages) {
           const parsed = JSON.parse(savedMessages);
           // Convert timestamp strings back to Date objects
-          return parsed.map((msg: any) => ({
+          return parsed.filter((msg: Message) => !isTransientTestReview(msg)).map((msg: any) => ({
             ...msg,
             timestamp: new Date(msg.timestamp)
           }));
@@ -254,7 +268,53 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const abortControllerRef = useRef<AbortController | null>(null); // Added abortControllerRef
 
-  useEffect(() => () => abortControllerRef.current?.abort(), []);
+  const activeTestReview = useRef<ActiveTestReview | null>(null);
+  const [testReview, setTestReview] = useState<ActiveTestReview | null>(null);
+
+  const finishTestReview = useCallback((
+    messageId: number,
+    text: string,
+    status: 'success' | 'error',
+  ) => {
+    setMessages(prev => prev.map(message => message.id === messageId && isTransientTestReview(message) ? {
+      ...message,
+      content: text,
+      toolCalls: [{ name: 'update_test', status, error: status === 'error' ? text : undefined }],
+      isLoading: false,
+    } : message));
+  }, []);
+
+  const discardTestReview = useCallback((text = 'Test reschedule review closed.') => {
+    const active = activeTestReview.current;
+    if (!active) return;
+    active.review.cancel();
+    activeTestReview.current = null;
+    setTestReview(null);
+    finishTestReview(active.messageId, text, 'error');
+  }, [finishTestReview]);
+
+  useLayoutEffect(() => () => {
+    abortControllerRef.current?.abort();
+    discardTestReview();
+  }, [user?.id, pathname, isOpen, discardTestReview]);
+
+  useLayoutEffect(() => {
+    if (testReview && !messages.some(message => message.id === testReview.messageId && isTransientTestReview(message))) {
+      discardTestReview();
+    }
+  }, [messages, testReview, discardTestReview]);
+
+  const confirmTestReview = async (review: TestRescheduleReview) => {
+    const active = activeTestReview.current;
+    if (!active || active.review !== review || active.saving) return;
+    active.saving = true;
+    setTestReview({ ...active });
+    const result = await review.confirm(latestSchedule.current, formatCalendarDate(new Date()));
+    if (activeTestReview.current !== active) return;
+    activeTestReview.current = null;
+    setTestReview(null);
+    if (result) finishTestReview(active.messageId, result.text, result.status);
+  };
 
   // Safeguard destructuring
   const { chat, error: aiError, setError: setAIError = () => { }, setAIInput, isAISidebarMode, setAISidebarMode } = aiContext || {};
@@ -374,6 +434,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
   const clearConversation = () => {
     finishSendTransfer();
     abortControllerRef.current?.abort();
+    discardTestReview();
     setActiveClarificationQuestion(null);
     setMessages([]);
     setFlashcards([]);
@@ -407,8 +468,9 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
     console.log('Cookie save effect triggered, messages length:', messages.length);
     if (typeof window !== 'undefined' && messages.length > 0) {
       try {
+        const persistableMessages = messages.filter(message => !isTransientTestReview(message));
         // Convert Date objects to strings for JSON serialization
-        const serializedMessages = messages.map(msg => ({
+        const serializedMessages = persistableMessages.map(msg => ({
           ...msg,
           timestamp: msg.timestamp.toISOString()
         }));
@@ -423,7 +485,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
         } else {
           console.warn('Message history too large for cookies, clearing old messages');
           // Keep only the last 10 messages
-          const recentMessages = messages.slice(-10);
+          const recentMessages = persistableMessages.slice(-10);
           const truncatedSerialized = recentMessages.map(msg => ({
             ...msg,
             timestamp: msg.timestamp.toISOString()
@@ -694,6 +756,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
       return;
     }
 
+    discardTestReview();
     // Set loading state
     setActiveClarificationQuestion(null);
     setIsAILoading(true);
@@ -739,7 +802,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
 
     try {
       const chatMessages = history.filter(message =>
-        !message.isLoading && !message.isError && message.content.trim() !== TEST_RESCHEDULE_PENDING
+        !message.isLoading && !message.isError && !isTransientTestReview(message)
       ).concat({
         id: Date.now(),
         role: 'user',
@@ -813,7 +876,7 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
       const addSummaryLines: string[] = [];
       const executedAddCalls = new Set<string>();
 
-      for await (const data of readChatEvents(response)) {
+      for await (const data of deferWebsiteChatCompletion(readChatEvents(response))) {
         if (signal.aborted || abortControllerRef.current !== controller) {
           throw new DOMException('Request cancelled', 'AbortError');
         }
@@ -938,30 +1001,22 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
           if (testEdits.length) {
             // An edit response is exclusive. Never run any add or other tool
             // that might also have been streamed with it.
-            window.clearTimeout(requestTimeout);
-            const [edit] = testEdits;
-            const result = testEdits.length === 1 && typeof edit.id === 'string' && edit.id.trim()
-              ? await executeTestReschedule(
-                edit.args,
-                scheduleAtSend,
-                latestSchedule.current,
-                formatCalendarDate(new Date()),
-                !signal.aborted && abortControllerRef.current === controller,
-              )
-              : { status: 'error' as const, text: TEST_RESCHEDULE_CLARIFY };
-            if (latestSchedule.current.userId === scheduleAtSend.userId) {
+            const result = proposeTestReschedule(
+              testEdits,
+              scheduleAtSend,
+              latestSchedule.current,
+              formatCalendarDate(new Date()),
+              !signal.aborted && abortControllerRef.current === controller,
+            );
+            if (result.status === 'review') {
+              const active = { messageId: loadingMsg.id, review: result, saving: false };
+              activeTestReview.current = active;
+              setTestReview(active);
               setMessages(prev => prev.map(message => message.id === loadingMsg.id ? {
-                ...message,
-                content: result.text,
-                chunks: undefined,
-                toolCall: 'update_test',
-                toolCalls: [{
-                  name: 'update_test',
-                  status: result.status,
-                  error: result.status === 'error' ? result.text : undefined,
-                }],
-                isLoading: false,
+                ...message, isLoading: false,
               } : message));
+            } else if (latestSchedule.current.userId === scheduleAtSend.userId) {
+              finishTestReview(loadingMsg.id, result.text, result.status);
             }
             break;
           }
@@ -1725,8 +1780,32 @@ export function AIAssistant({ isOpen: propIsOpen, onClose, isCentered = false }:
                     animate={{ opacity: 1 }}
                     className="space-y-4"
                   >
-                    {messages.map((msg, idx) => (
-                      <MessageItem 
+                    {messages.map((msg, idx) => testReview?.messageId === msg.id && isTransientTestReview(msg) ? (
+                      <div key={msg.id} className="space-y-2 rounded-2xl border border-border p-4 text-sm">
+                        <p>Review proposed test date</p>
+                        <p className="break-words">
+                          <bdi>{testReview.review.title}</bdi> · <bdi>{testReview.review.className}</bdi>
+                        </p>
+                        <p>Current date <time dateTime={testReview.review.currentDate}>{testReview.review.currentDate}</time></p>
+                        <p>Proposed date <time dateTime={testReview.review.newDate}>{testReview.review.newDate}</time></p>
+                        <div className="flex gap-2">
+                          <button type="button" className="rounded-md border px-3 py-1 disabled:opacity-50"
+                            disabled={testReview.saving} onClick={() => void confirmTestReview(testReview.review)}>
+                            {testReview.saving ? 'Saving…' : 'Confirm'}
+                          </button>
+                          <button type="button" className="rounded-md border px-3 py-1 disabled:opacity-50"
+                            disabled={testReview.saving} onClick={() => {
+                              const active = activeTestReview.current;
+                              if (active && active.review === testReview.review && !active.saving) {
+                                discardTestReview('Test reschedule cancelled.');
+                              }
+                            }}>
+                            Cancel
+                          </button>
+                        </div>
+                      </div>
+                    ) : (
+                      <MessageItem
                         key={`${msg.id}-${idx}`}
                         msg={msg}
                         idx={idx}
